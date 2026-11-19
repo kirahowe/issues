@@ -8,7 +8,8 @@
   (:require [babashka.fs :as fs]
             [clojure.edn :as edn]
             [issues.issue :as issue]
-            [issues.store :as store]))
+            [issues.store :as store]
+            [issues.workspace :as workspace]))
 
 (defn issues-dir?
   "True when DIR/.issues is a directory."
@@ -92,23 +93,38 @@
 
 (defn read-project
   "Assemble the full picture of the project at `(:issues-dir project-ref)`:
-  `{:id :path :issues-dir :issues :problems}`. Each issue in `:issues`
-  gets `:project` and `:ref` added. `:problems` collects every issue's own
-  problems (annotated with `:id`/`:file` when absent), then cross-issue
-  problems from `store/dir-problems`, then one warning about the generated
-  README's state when applicable."
+  `{:id :path :issues-dir :issues :problems :workspaces}`. Each issue in
+  `:issues` gets `:project` and `:ref` added.
+
+  When the project has several working copies (jj workspaces or git
+  worktrees), `:issues` is every issue's live state, wherever that is
+  (see `issues.workspace`), and `:workspaces` lists the copies;
+  otherwise `:issues` is just this copy's files and `:workspaces` is
+  absent.
+
+  `:problems` collects every issue's own problems (annotated with
+  `:id`/`:file` when absent), then cross-issue problems from
+  `store/dir-problems`, then disagreements between working copies, then
+  one warning about the generated README's state when applicable."
   [{:keys [issues-dir]}]
   (let [id (project-id issues-dir)
+        local (store/read-all issues-dir)
+        overlay (workspace/read-overlay id issues-dir local)
         issues (mapv (fn [issue]
                        (assoc issue :project id :ref (issue/ref-string id (:id issue))))
-                     (store/read-all issues-dir))
+                     (if overlay (:issues overlay) local))
         issue-problems (mapcat (fn [issue]
                                  (map (partial annotate-problem issue) (:problems issue)))
                                issues)
-        dir-problems (store/dir-problems issues)
-        idx-problem (index-problem issues-dir id issues)]
-    {:id id
-     :path (str (fs/parent (fs/absolutize issues-dir)))
-     :issues-dir issues-dir
-     :issues issues
-     :problems (vec (concat issue-problems dir-problems (when idx-problem [idx-problem])))}))
+        ;; The overlay keeps one issue per id, so duplicate ids are only
+        ;; visible among this copy's own files.
+        dup-problems (filter #(= :duplicate-id (:kind %)) (store/dir-problems local))
+        dir-problems (concat (when overlay dup-problems) (store/dir-problems issues))
+        idx-problem (index-problem issues-dir id local)]
+    (cond-> {:id id
+             :path (str (fs/parent (fs/absolutize issues-dir)))
+             :issues-dir issues-dir
+             :issues issues
+             :problems (vec (concat issue-problems dir-problems (:problems overlay)
+                                    (when idx-problem [idx-problem])))}
+      overlay (assoc :workspaces (:workspaces overlay)))))

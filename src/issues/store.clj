@@ -29,18 +29,18 @@
        (sort-by file-id)
        (mapv #(str (fs/absolutize %)))))
 
-(defn read-issue
-  "Read and parse the issue file at PATH. Adds `:file` and `:dir` (absolute
+(defn parse-issue
+  "Parse TEXT as the issue file at PATH. Adds `:file` and `:dir` (absolute
   path strings). The file name's id is authoritative: it always becomes
   `:id`, and a mismatch against the parsed content's `:id` is recorded as
-  an `:id-mismatch` problem. When the file is unreadable, `:problems` is
-  left as-is (no validation runs); otherwise `:problems` is
+  an `:id-mismatch` problem. When TEXT is unreadable, `:problems` is left
+  as-is (no validation runs); otherwise `:problems` is
   `(issue/validate issue)` plus any id-mismatch problem. `:problems` is
-  always a vector."
-  [path]
+  always a vector. PATH need not exist."
+  [path text]
   (let [abs (str (fs/absolutize path))
         fid (file-id abs)
-        parsed (issue/parse-string (slurp abs))
+        parsed (issue/parse-string text)
         dir (str (fs/absolutize (fs/parent abs)))
         unreadable? (some #(= :unreadable (:kind %)) (:problems parsed))]
     (if unreadable?
@@ -54,6 +54,11 @@
             problems (cond-> (issue/validate candidate)
                        mismatch-problem (conj mismatch-problem))]
         (assoc candidate :problems (vec problems))))))
+
+(defn read-issue
+  "Read and parse the issue file at PATH, as `parse-issue` describes."
+  [path]
+  (parse-issue path (slurp (str (fs/absolutize path)))))
 
 (defn read-all
   "Every issue in DIR, read via `read-issue` and sorted by `:id`."
@@ -107,33 +112,40 @@
 
 (defn- attempt-create!
   "Try once to exclusively create an issue file for FIELDS (dated TODAY) in
-  DIR, using a freshly computed next id. Returns the new issue map (with
-  `:file`/`:dir` set, content not yet written) on success; throws
-  `java.nio.file.FileAlreadyExistsException` on an id collision."
-  [dir fields today]
-  (let [id (next-id dir)
+  DIR, using a freshly computed next id no lower than MIN-ID. Returns the
+  new issue map (with `:file`/`:dir` set, content not yet written) on
+  success; throws `java.nio.file.FileAlreadyExistsException` on an id
+  collision."
+  [dir fields today min-id]
+  (let [id (max (next-id dir) min-id)
         filename (issue-filename id (:title fields))
         path (str (fs/path dir filename))]
     (fs/create-file path)
     (assoc (issue/new-issue (assoc fields :id id :today today))
            :file path :dir dir)))
 
-(defn create!
-  "Create a new issue in DIR from FIELDS (`:title` `:type` `:priority`
-  `:tags`), dated TODAY. Retries once on an id collision before giving up
-  with an `ex-info` carrying `:issues/exit 1`. Only the `.edn` file is
-  created. Returns the issue with `:file`/`:dir` set."
-  [dir fields today]
-  (let [dir (str (fs/absolutize dir))
-        issue (try
-                (attempt-create! dir fields today)
+(defn- create-in!
+  [dir fields today min-id]
+  (let [issue (try
+                (attempt-create! dir fields today min-id)
                 (catch java.nio.file.FileAlreadyExistsException _
                   (try
-                    (attempt-create! dir fields today)
+                    (attempt-create! dir fields today min-id)
                     (catch java.nio.file.FileAlreadyExistsException _
                       (throw (ex-info "could not allocate an issue id"
                                       {:issues/exit 1 :dir dir}))))))]
     (write-issue! issue)))
+
+(defn create!
+  "Create a new issue in DIR from FIELDS (`:title` `:type` `:priority`
+  `:tags`), dated TODAY. Its id is the next one free in DIR, or MIN-ID
+  when that is higher (ids other working copies already use start above
+  it). Retries once on an id collision before giving up with an `ex-info`
+  carrying `:issues/exit 1`. Only the `.edn` file is created. Returns the
+  issue with `:file`/`:dir` set."
+  ([dir fields today] (create! dir fields today 1))
+  ([dir fields today min-id]
+   (create-in! (str (fs/absolutize dir)) fields today min-id)))
 
 (defn update!
   "Find the issue ID in DIR, apply F to it, write the result, and return
@@ -172,11 +184,14 @@
 
 (defn read-details
   "The contents of ISSUE's details file, or nil when it has none or the
-  file doesn't exist."
+  file doesn't exist. An issue whose live state is trunk's (it carries
+  `:trunk-text`) reads trunk's details instead of the local file."
   [issue]
-  (let [path (details-path issue)]
-    (when (and path (fs/exists? path))
-      (slurp path))))
+  (if-let [{:keys [md]} (:trunk-text issue)]
+    md
+    (let [path (details-path issue)]
+      (when (and path (fs/exists? path))
+        (slurp path)))))
 
 (defn dir-problems
   "Cross-issue problems over ISSUES: duplicate ids, `:blocked-by` ids that
@@ -198,7 +213,9 @@
            :msg (str "issue " (:id issue) " is blocked by " blocker ", which does not exist")})
         missing-details-problems
         (for [issue issues
-              :when (and (:details issue) (not (fs/exists? (details-path issue))))]
+              :when (and (:details issue)
+                         (not (get-in issue [:trunk-text :md]))
+                         (not (fs/exists? (details-path issue))))]
           {:kind :missing-details :severity :warning :id (:id issue)
            :msg (str "issue " (:id issue) " links to missing details file " (:details issue))})]
     (vec (concat dup-problems dangling-problems missing-details-problems))))

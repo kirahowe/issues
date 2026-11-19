@@ -33,7 +33,9 @@
 (def runtime-keys
   "Keys attached to an issue map in memory for bookkeeping; never written to
   disk."
-  #{:file :dir :project :ref :problems})
+  #{:file :dir :project :ref :problems
+    ;; Set by issues.workspace when a project has several working copies.
+    :workspace :changed-in :conflict :trunk-text})
 
 (def ref-pattern
   "A cross-project reference: `project#id`."
