@@ -89,6 +89,8 @@
     [:span.pri (pri issue)]
     [:span.type (name (:type issue :feature))]]
    [:div.card-title (:title issue)]
+   (when-let [w (:workspace issue)]
+     [:div.blocked "in workspace " w (when (:conflict issue) " (copies disagree)")])
    (when (seq (:tags issue))
      [:div.tags (for [t (sort (:tags issue))] [:span.tag t])])
    (when (seq (:blocked-by issue))
@@ -140,7 +142,8 @@
            [:h1 [:span.muted (issue-label issue multi?)] " " (:title issue)]]
           [:main.issue
            [:dl.meta
-            [:dt "status"] [:dd (name (:status issue))]
+            [:dt "status"] [:dd (name (:status issue))
+                            (when-let [w (:workspace issue)] (str " (in workspace " w ")"))]
             [:dt "type"] [:dd (name (:type issue))]
             [:dt "priority"] [:dd (pri issue)]
             [:dt "created"] [:dd (:created issue)]

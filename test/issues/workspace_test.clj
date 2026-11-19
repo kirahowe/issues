@@ -1,9 +1,8 @@
 (ns issues.workspace-test
   (:require [babashka.fs :as fs]
-            [babashka.process :as process]
-            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [issues.project :as project]
+            [issues.snapshot :as snapshot]
             [issues.store :as store]
             [issues.test-util :as test-util]
             [issues.workspace :as workspace]))
@@ -95,14 +94,6 @@
 
 ;;;; End to end, over real git worktrees
 
-(defn- git! [dir & args]
-  (let [{:keys [exit err out]} (apply process/sh {:dir dir}
-                                      "git" "-c" "user.name=t" "-c" "user.email=t@t"
-                                      "-c" "commit.gpgsign=false" "-c" "core.hooksPath=/dev/null"
-                                      args)]
-    (when-not (zero? exit) (throw (ex-info (str "git " (str/join " " args) ": " err) {})))
-    out))
-
 (defn- set-status! [root id status]
   (store/update! (str (fs/path root ".issues")) id #(assoc % :status status)))
 
@@ -112,17 +103,7 @@
 
 (deftest worktrees-share-live-state
   (test-util/with-temp [tmp nil]
-    (let [main (str (fs/path tmp "proj"))
-          w (str (fs/path tmp "proj.w"))]
-      (fs/create-dirs main)
-      (git! main "init" "-q" "-b" "main")
-      (project/init! main {:id "proj"})
-      (store/create! (str (fs/path main ".issues")) {:title "One"} "2026-11-01")
-      (store/create! (str (fs/path main ".issues")) {:title "Two"} "2026-11-01")
-      (git! main "add" "-A")
-      (git! main "commit" "-q" "-m" "Start")
-      (git! main "worktree" "add" "-q" "-b" "w" w)
-
+    (let [{:keys [main w]} (test-util/worktree-project! tmp "One" "Two")]
       (testing "an uncommitted start in the worktree shows in main"
         (set-status! w 1 :in-progress)
         (is (= [:in-progress "proj.w"] ((statuses main) 1)))
@@ -130,7 +111,7 @@
 
       (testing "a change landed on main reaches the stale worktree"
         (set-status! main 2 :blocked)
-        (git! main "commit" "-q" "-am" "Block two")
+        (test-util/git! main "commit" "-q" "-am" "Block two")
         (is (= [:blocked nil] ((statuses w) 2)))
         (is (= :inbox (:status (store/find-issue (str (fs/path w ".issues")) 2)))
             "without touching w's own file"))
@@ -146,3 +127,10 @@
     (is (nil? (workspace/layout (str (fs/path tmp ".issues")))))
     (is (not (contains? (project/read-project {:issues-dir (str (fs/path tmp ".issues"))})
                         :workspaces)))))
+
+(deftest a-worktree-is-a-copy-not-a-shadowed-project
+  (test-util/with-temp [tmp nil]
+    (test-util/worktree-project! tmp "One")
+    (let [snap (snapshot/build {:roots [tmp] :max-depth 2 :skip-dirs #{".git"}} {})]
+      (is (= ["proj"] (map :id (:projects snap))))
+      (is (empty? (:shadowed snap))))))

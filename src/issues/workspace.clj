@@ -318,10 +318,22 @@
                     problem (assoc :problem problem)
                     (seq colliding) (assoc :colliding (vec (sort (map :name colliding)))))])))))
 
+(defn ids
+  "Every issue id used in any copy of LAYOUT or at its trunk."
+  [{:keys [trunk copies]}]
+  (set (keep file-id (concat (keys (:files trunk)) (mapcat (comp keys :disk) copies)))))
+
 (defn max-id
   "The highest issue id in any copy of LAYOUT or at its trunk, or 0."
-  [{:keys [trunk copies]}]
-  (apply max 0 (keep file-id (concat (keys (:files trunk)) (mapcat (comp keys :disk) copies)))))
+  [lay]
+  (apply max 0 (ids lay)))
+
+(defn local-changes
+  "Ids of the issues the local copy of LAYOUT changed since it forked from
+  trunk."
+  [{:keys [copies]}]
+  (let [local (first (filter :local? copies))]
+    (changed-ids (:disk local) (:fork-files local))))
 
 ;;;; Building the issues you see
 

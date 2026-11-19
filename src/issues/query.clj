@@ -70,11 +70,13 @@
 
 (defn next-issue
   "The highest-priority `:ready` issue in ISSUES that no open issue blocks,
-  or nil."
+  or nil. An issue another working copy holds (it has `:workspace`) is
+  that copy's to pick up, so it is skipped."
   [issues]
   (let [index (index-issues issues)]
     (->> issues
          (filter #(= :ready (:status %)))
+         (remove :workspace)
          (remove #(blocked? % index))
          by-priority
          first)))

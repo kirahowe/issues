@@ -155,6 +155,19 @@
                   (throw (ex-info (str "no issue " id " in " dir) {:issues/exit 1})))]
     (write-issue! (f issue))))
 
+(defn materialize!
+  "Bring the local files of ISSUE in line with trunk when its live state is
+  trunk's (it carries `:trunk-text`, see `issues.workspace`), so a write
+  starts from that state rather than an outdated local copy. Returns ISSUE
+  without `:trunk-text`; any other issue is returned as it is."
+  [issue]
+  (if-let [{:keys [edn md md-name]} (:trunk-text issue)]
+    (do (spit (:file issue) edn)
+        (when (and md md-name)
+          (spit (str (fs/path (:dir issue) md-name)) md))
+        (dissoc issue :trunk-text))
+    issue))
+
 (defn details-filename
   "ISSUE's edn file name with `.edn` replaced by `.md`."
   [issue]

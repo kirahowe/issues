@@ -32,12 +32,20 @@
 (defn- pri [issue] (some-> (:priority issue) name str/upper-case))
 (defn- set-cell [s] (if (seq s) (str/join ", " (sort-by str s)) "-"))
 
+(defn status-cell
+  "ISSUE's status for a table: `in-progress@p2` when another working copy
+  holds it, with a trailing `!` when copies disagree on it."
+  [issue]
+  (str (kw-name (:status issue))
+       (when-let [w (:workspace issue)] (str "@" w))
+       (when (:conflict issue) "!")))
+
 (defn issue-row
   "One table row for ISSUE; the first cell is the cross-project ref when
   ALL? is true, else the bare id."
   [issue all?]
   [(if all? (:ref issue) (:id issue))
-   (kw-name (:status issue))
+   (status-cell issue)
    (pri issue)
    (kw-name (:type issue))
    (:title issue)])
@@ -78,6 +86,11 @@
         line (fn [label value] (format "%-11s %s\n" label value))]
     (str (or (:ref issue) (:id issue)) "  " (:title issue) "\n"
          (line "status" (kw-name (:status issue)))
+         (when-let [w (:workspace issue)]
+           (line "workspace" (str w " (its copy holds this issue's live state)")))
+         (when-let [ws (seq (:changed-in issue))]
+           (line "changed in" (str (str/join ", " ws)
+                                   (when (:conflict issue) " (they disagree; see doctor)"))))
          (line "type" (kw-name (:type issue)))
          (line "priority" (pri issue))
          (line "created" (:created issue))
@@ -91,7 +104,45 @@
            (str "\n" text)))))
 
 (defmethod human :updated [{:keys [data]}]
-  (str (or (:ref data) (:id data)) "  " (kw-name (:status data)) "  " (:title data) "\n"))
+  (str (or (:ref data) (:id data)) "  " (status-cell data) "  " (:title data) "\n"))
+
+(defn- id-list [ids] (str/join ", " (map #(str "#" %) ids)))
+
+(defmethod human :renumbered [{:keys [data]}]
+  (let [{:keys [from to rewritten check]} data]
+    (str "renumbered " from " to " to "\n"
+         (when (seq rewritten)
+           (str "updated references in " (id-list rewritten) "\n"))
+         (when (seq check)
+           (str "check " (id-list check) ": they refer to " from
+                ", which may mean either issue\n")))))
+
+(defn- prime-row
+  [issue]
+  (str "  #" (:id issue) "  " (pri issue) "  " (:title issue)
+       (when-let [w (:where issue)] (when (not= "here" w) (str "  (" w ")")))
+       "\n"))
+
+(defmethod human :prime [{:keys [data]}]
+  (let [{:keys [project workspace copies in-progress review counts problems]} data
+        nxt (:next data)]
+    (str project
+         (when workspace
+           (str ", workspace " workspace " (one of " copies " working copies)"))
+         "\n\n"
+         (if (seq in-progress)
+           (str "In progress:\n" (str/join (map prime-row in-progress)))
+           "Nothing in progress.\n")
+         (when (seq review)
+           (str "Waiting on review: " (id-list (map :id review)) "\n"))
+         (if nxt
+           (str "Next ready: #" (:id nxt) "  " (pri nxt) " " (kw-name (:type nxt))
+                "  " (:title nxt) "\n")
+           "Nothing ready to pick up.\n")
+         "Ready " (:ready counts) ", inbox " (:inbox counts) ", blocked " (:blocked counts) "\n"
+         (when (pos? (+ (:errors problems) (:warnings problems)))
+           (str "Problems: " (:errors problems) " error(s), " (:warnings problems)
+                " warning(s); run `issues doctor`\n")))))
 
 (defmethod human :next [{:keys [data]}]
   (if-let [issue (:issue data)]

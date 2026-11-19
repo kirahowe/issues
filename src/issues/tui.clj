@@ -168,7 +168,9 @@
     (concat
      (map #(str " " %) (wrap (:title x) (- w 2)))
      [""
-      (meta "status" (name (:status x)))
+      (meta "status" (str (name (:status x))
+                          (when-let [w (:workspace x)] (str "  in workspace " w))
+                          (when (:conflict x) "  (copies disagree)")))
       (meta "type" (str (name (:type x)) "  " (pri x)))
       (meta "updated" (:updated x))
       (meta "criteria" (str (criteria-cell x) "  receipted"))

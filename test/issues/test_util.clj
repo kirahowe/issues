@@ -1,6 +1,10 @@
 (ns issues.test-util
   "Helpers shared by the test namespaces: fixture copies in temp dirs."
-  (:require [babashka.fs :as fs]))
+  (:require [babashka.fs :as fs]
+            [babashka.process :as process]
+            [clojure.string :as str]
+            [issues.project :as project]
+            [issues.store :as store]))
 
 (def fixtures-dir
   "Fixtures live under test/fixtures; tests run from the repo root."
@@ -29,3 +33,31 @@
        ~@body
        (finally
          (fs/delete-tree ~sym)))))
+
+(defn git!
+  "Run git ARGS in DIR with a throwaway identity and no hooks or signing,
+  throwing on failure. Returns stdout."
+  [dir & args]
+  (let [{:keys [exit err out]} (apply process/sh {:dir dir}
+                                      "git" "-c" "user.name=t" "-c" "user.email=t@t"
+                                      "-c" "commit.gpgsign=false" "-c" "core.hooksPath=/dev/null"
+                                      args)]
+    (when-not (zero? exit) (throw (ex-info (str "git " (str/join " " args) ": " err) {})))
+    out))
+
+(defn worktree-project!
+  "Under TMP, a git project `proj` on `main` with TITLES filed and
+  committed, plus a worktree `proj.w` on branch `w`. Returns `{:main :w}`
+  (their roots)."
+  [tmp & titles]
+  (let [main (str (fs/path tmp "proj"))
+        w (str (fs/path tmp "proj.w"))]
+    (fs/create-dirs main)
+    (git! main "init" "-q" "-b" "main")
+    (project/init! main {:id "proj"})
+    (doseq [t titles]
+      (store/create! (str (fs/path main ".issues")) {:title t} "2026-11-01"))
+    (git! main "add" "-A")
+    (git! main "commit" "-q" "-m" "Start")
+    (git! main "worktree" "add" "-q" "-b" "w" w)
+    {:main main :w w}))

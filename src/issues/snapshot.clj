@@ -3,7 +3,8 @@
   project with every issue and problem, plus candidates and shadowed
   copies. Control-plane commands and analyzers both consume this rather
   than touching the filesystem themselves."
-  (:require [issues.discover :as discover]
+  (:require [babashka.fs :as fs]
+            [issues.discover :as discover]
             [issues.project :as project]
             [issues.store :as store]))
 
@@ -24,12 +25,17 @@
         projects (mapv (fn [p]
                          (cond-> (merge p (project/read-project p))
                            with-details? (update :issues #(mapv with-details %))))
-                       projects)]
+                       projects)
+        ;; A jj workspace or git worktree of a project is one of its working
+        ;; copies, already read into it, rather than a shadowed duplicate.
+        copy-roots (set (for [p projects
+                              w (:workspaces p)]
+                          (str (fs/canonicalize (:root w)))))]
     {:scanned-at (now-iso)
      :roots (:roots config)
      :projects projects
      :candidates candidates
-     :shadowed shadowed
+     :shadowed (vec (remove #(contains? copy-roots (str (fs/canonicalize (:path %)))) shadowed))
      :warnings warnings}))
 
 (defn all-issues

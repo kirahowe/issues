@@ -48,7 +48,9 @@
 
 (defn apply-verdict!
   "Record VERDICT (a key of `verdicts`) on ISSUE, which must carry `:dir`,
-  `:id` and `:project` as read by `issues.project/read-project`. A
+  `:id` and `:project` as read by `issues.project/read-project`. It is
+  written to the copy at `:dir`: the working copy holding the issue's
+  live state. A
   non-blank NOTE goes into the details log, creating the details file if
   needed. Returns the updated issue. Throws `ex-info` with `:issues/exit 1`
   when the verdict needs a note and NOTE is blank."
@@ -56,7 +58,9 @@
   (let [{:keys [status note?]} (get verdicts verdict)]
     (when (and note? (str/blank? note))
       (throw (ex-info (str (name verdict) " needs a note") {:issues/exit 1})))
-    (let [dir (:dir issue)
+    ;; :dir is the copy holding the issue's live state (issues.workspace),
+    ;; so the verdict lands with the work it judges.
+    (let [dir (:dir (store/materialize! issue))
           updated (store/update! dir (:id issue)
                                  #(issue/assoc-field % :status status today))]
       (when-not (str/blank? note)
