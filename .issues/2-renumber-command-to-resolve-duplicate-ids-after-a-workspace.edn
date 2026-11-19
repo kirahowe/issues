@@ -1,10 +1,11 @@
 {:id 2
  :title "renumber command to resolve duplicate ids after a workspace lands"
- :status :inbox
+ :status :review
  :type :feature
  :priority :p2
  :created "2026-09-01"
- :updated "2026-09-01"
+ :updated "2026-11-19"
  :tags #{}
  :blocked-by #{}
- :related #{}}
+ :related #{}
+ :details "2-renumber-command-to-resolve-duplicate-ids-after-a-workspace.md"}

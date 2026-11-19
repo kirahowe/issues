@@ -25,23 +25,38 @@ changed.
 
 ## Acceptance criteria
 
-- [ ] Kira has decided how this works. Two options:
+- [x] Kira has decided how this works. Two options:
       (a) lifecycle state (status, and maybe priority and blockers) moves
       out of the versioned files into one store per project that every
       workspace shares, while titles and details stay versioned; or
       (b) status stays versioned, and readers resolve it as trunk's value
       overlaid by every live workspace's uncommitted or unlanded change,
       with the workspace named.
-- [ ] A status change made in any workspace or worktree of a project
+  - Receipt: Kira chose (b) on 2026-11-19 to keep the files readable,
+    and chose that writes go to the copy holding an issue's live state.
+- [x] A status change made in any workspace or worktree of a project
       shows in `issues list`, `attention` and `next` from the root and
       from every other workspace, without landing first.
-- [ ] Two workspaces changing one issue's status do not lose either
+  - Receipt: `worktrees-share-live-state` and
+    `edits-go-to-the-copy-holding-the-issue` in
+    test/issues/workspace_test.clj and workspace_cli_test.clj; `bb test`
+    ran 170 tests, 0 failures
+  - Receipt: read-only in relay.p2c, `issues list --json` shows #168,
+    #232 and #255 as blocked (trunk's state) where p2c's own files say
+    ready; `issues prime` there reports the same counts as the root
+- [x] Two workspaces changing one issue's status do not lose either
       change silently. The later one wins with a record, or the conflict
       is reported.
-- [ ] `doctor` reports a status that disagrees between workspaces, if
+  - Receipt: the conflict is reported and edits refused until `--force`:
+    `two-copies-changing-an-issue-differently-conflict`,
+    `copies-that-disagree-refuse-edits-until-forced`
+- [x] `doctor` reports a status that disagrees between workspaces, if
       option (b) leaves that possible.
-- [ ] The issues skill says where status is read and written, so agents
+  - Receipt: `workspace-conflict`, `id-collision` and `quiet-workspace`
+    problems from `issues.workspace/overlay`, commit kksvtrxm
+- [x] The issues skill says where status is read and written, so agents
       in workspaces need no special handling.
+  - Receipt: "Working copies" in skills/issues/SKILL.md, commit zvnxwrko
 
 ## Plan
 
@@ -50,3 +65,11 @@ per-workspace split for ids. overview reads `issues list` from a
 project's root and gets this for free once the CLI resolves it.
 
 ## Log
+
+- 2026-11-19 Built option (b). Trunk is the local main/master/trunk
+  bookmark (relay's `trunk()` pointed at a stale main@origin). A copy
+  changed an issue when its file differs from the blob at its fork from
+  trunk, which ignores stale checkouts; choosing the newest file by
+  mtime would have let relay's old workspaces win. Commits kksvtrxm,
+  ktrkqpok, zvnxwrko. The copy of the skill installed under
+  ~/.claude-kira/skills is separate (see #5) and was not updated.
