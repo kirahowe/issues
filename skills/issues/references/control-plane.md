@@ -49,7 +49,9 @@ containing `{:id "my-project"}`, the id falls back to the directory name.
 `init --id` writes this file only when absent; it does not rename an existing
 configured project. Renaming ids affects `related` references elsewhere.
 Keep the same id across workspace copies of the same project and target the
-active copy with `--dir`.
+active copy with `--dir`. Discovery treats a project's jj workspaces and git
+worktrees as its working copies, read into one view, not as shadowed
+duplicates.
 
 ## Queries and diagnostics
 

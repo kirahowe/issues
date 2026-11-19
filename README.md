@@ -28,6 +28,7 @@ issues next                          # highest-priority unblocked ready issue
 issues start 1 && issues review 1    # move it along; `done`, `drop`, `block`, `unblock` too
 issues show 1                        # metadata plus the details file, if any
 issues ui                            # browser board of every project at or below here
+issues prime                         # session briefing: where you are, what's in progress, what's next
 ```
 
 Across projects (crawls `~/code/projects` two levels deep unless configured):
@@ -103,6 +104,38 @@ the same commits, so an issue's history is the repo's history.
 `.issues/README.md` is generated (first line is a marker) so GitHub renders an
 index; the tool never overwrites a README it did not write.
 
+**Working copies share one view.** A project checked out more than once,
+as jj workspaces or git worktrees, has an `.issues/` in every copy, and a
+status change in one copy would stay invisible to the others until it
+lands. Every command reads each issue's live state instead. Trunk (the
+local `main`, `master` or `trunk` bookmark or branch) is the baseline. A
+copy has changed an issue when its file on disk, edn or details, differs
+from the version at the commit where that copy forked from trunk.
+Uncommitted edits count, and a copy that is only behind trunk has changed
+nothing. So `issues list` in the root shows an issue an agent started in
+workspace `p2` as `in-progress@p2`, and an agent in an old workspace sees
+trunk's statuses rather than its own outdated files.
+
+Writes follow the same rule: a command that changes an issue writes the
+copy holding its live state. Approving from the root an issue in review in
+`p2` writes `p2`'s file and details log, so the verdict lands with the
+work. When two copies changed one issue differently, `doctor` reports it
+and edits are refused until `--force`, which writes the copy you're in.
+`doctor` also warns about an issue whose state has sat for a week in a
+workspace that hasn't landed.
+
+`start` refuses an issue another copy holds, or one already in progress;
+`--force` takes it over into this copy. `next` skips issues held
+elsewhere. `add` picks an id above every id in any copy, so two workspaces
+seldom file the same number. When they do, `doctor` reports an id
+collision, and `issues renumber <id>`, run in the copy whose issue should
+move, gives it a free id and updates the references that can only mean
+it.
+
+None of this writes anything to find out: jj runs with
+`--ignore-working-copy`, so no workspace is snapshotted. A project with a
+single checkout reads as before.
+
 **The control plane is derived, never authoritative.** It crawls the
 configured roots for directories containing `.issues/`, stops descending once
 it finds one (so jj workspace copies under `<project>/workspaces/` never
@@ -137,6 +170,7 @@ bb issues <args>    # run the CLI from source
 Namespaces, bottom up: `issue` (pure parse/render/validate), `store` (one
 `.issues/` dir), `project` (locate, init, read), `config`, `discover`
 (crawl), `snapshot` (everything as one value), `query`, `render`, `analyze`,
+`workspace` (live state across working copies),
 `markdown` and `ui` (the local board), `review` and `tui` (the review
 inbox), `cli`. This repo tracks its own
 follow-ups in `.issues/`.

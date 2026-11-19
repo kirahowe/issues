@@ -21,7 +21,8 @@ conventions. Reading the backlog does not authorize implementing it.
   `--dir /path/to/project` (`-C`). Local resolution walks upward to the nearest
   `.issues/`; check that it belongs to the intended project.
 - `--project <id>` resolves through discovery and overrides `--dir`. In a
-  worktree or jj workspace, prefer `--dir` so changes land in that copy.
+  worktree or jj workspace, run commands from that copy or point `--dir`
+  at it; see "Working copies" below.
   Use `issues projects --json` to resolve an unfamiliar project id or path.
 - Issue commands take a numeric id. Translate `secrets#12` into
   `issues --project secrets show 12 --json`; do not pass the full reference
@@ -42,6 +43,7 @@ are reparsed for creation but do not select the output format in this version.
 
 | Need | Command |
 | --- | --- |
+| Briefing at the start of a session | `issues prime` |
 | Work already underway or waiting locally | `issues list --json` |
 | Raw requests to flesh out | `issues inbox --json` |
 | Next actionable ready item | `issues next --json` |
@@ -81,9 +83,11 @@ for dependencies. `next` is the actionable-work selector.
    Move to `ready` with `issues set 12 status ready` when sufficiently clear.
 3. **Implement authorized work.** Inspect the selected issue and its blockers,
    then `issues start 12`. `next` only recommends; it does not claim work.
-   Status commands other than `review` do not enforce prerequisites or
-   ownership. Match the actual state, and do not reset an already active
-   issue unnecessarily.
+   `start` refuses an issue another working copy holds, or one already in
+   progress, and says where. Do not override it with `--force` unless the
+   user asks you to take that work over. Other status commands do not
+   check ownership. Match the actual state, and do not reset an already
+   active issue unnecessarily.
    A ready issue may be one the user sent back from review: read the last
    `changes requested:` line in its details `## Log` and address it.
 
@@ -140,6 +144,30 @@ for dependencies. `next` is the actionable-work selector.
 Metadata changes through `set` and lifecycle commands bump `updated` and
 regenerate the index. Creating/editing details alone does not bump `updated`.
 Do not invent a metadata change solely to refresh the date.
+
+## Working copies
+
+When a project has several working copies (jj workspaces, git worktrees),
+every command sees each issue's live state: trunk's version, or the
+version in a copy that changed it since forking from trunk. A command that
+changes an issue writes the copy holding that state, which may be another
+workspace's directory, and prints a warning naming it. Agents need no
+special handling: run commands from your own copy and commit its issue
+files with your work.
+
+- A status shown as `in-progress@p2` lives in workspace `p2`; JSON output
+  carries `workspace`. `next` skips such issues.
+- `issues prime` names the copy you are in and what is in progress where.
+- `doctor` reports `workspace-conflict` when two copies changed one issue
+  differently. Edits to it are refused until the copies agree; bring your
+  copy in line rather than forcing.
+- `doctor` reports `id-collision` when two copies filed different issues
+  under one id. Run `issues renumber <id>` in the copy whose issue is not
+  on trunk yet. It picks a free id, renames the files, and moves
+  references in issues that copy changed. Check any issues it lists as
+  ambiguous.
+- `quiet-workspace` warns that an issue's state has sat for a week in a
+  workspace that has not landed.
 
 ## Dependencies and data integrity
 
