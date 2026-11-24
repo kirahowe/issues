@@ -1,0 +1,11 @@
+{:id 19
+ :title "Let a project keep its issues on GitHub instead of in .issues"
+ :status :ready
+ :type :feature
+ :priority :p1
+ :created "2026-11-24"
+ :updated "2026-11-25"
+ :tags #{"github" "storage"}
+ :blocked-by #{}
+ :related #{"issues#20"}
+ :details "19-keep-a-project-s-issues-on-github-with-issues-as-a-local.md"}

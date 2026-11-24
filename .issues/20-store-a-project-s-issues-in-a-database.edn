@@ -1,0 +1,11 @@
+{:id 20
+ :title "Store a project's issues in a database"
+ :status :inbox
+ :type :idea
+ :priority :p3
+ :created "2026-11-25"
+ :updated "2026-11-25"
+ :tags #{"storage"}
+ :blocked-by #{}
+ :related #{"issues#19"}
+ :details "20-store-a-project-s-issues-in-a-database.md"}
