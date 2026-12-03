@@ -182,6 +182,34 @@
   (let [problems (store/dir-problems [{:id 1 :blocked-by #{99}}])]
     (is (some #(and (= :dangling-blocked-by (:kind %)) (= 99 (:blocker %))) problems))))
 
+(deftest dir-problems-dangling-part
+  (let [problems (store/dir-problems [{:id 1 :parts #{2 99}} {:id 2}])]
+    (is (= [[:dangling-part 99]] (map (juxt :kind :part) problems)))
+    (is (= :error (:severity (first problems))))))
+
+(deftest dir-problems-part-cycle-reported-once
+  (let [problems (store/dir-problems [{:id 1 :parts #{2}} {:id 2 :parts #{3}}
+                                      {:id 3 :parts #{1 4}} {:id 4 :parts #{4}}
+                                      {:id 5 :parts #{1}}])
+        cycles (filter #(= :part-cycle (:kind %)) problems)]
+    (testing "one problem for the three-issue loop; a self-part is validate's job"
+      (is (= [[1 2 3]] (map :cycle cycles)))
+      (is (= :error (:severity (first cycles)))))))
+
+(deftest dir-problems-epic-open-parts
+  (let [problems (fn [epic-status part-status]
+                   (store/dir-problems [{:id 1 :status epic-status :parts #{2 3 9}}
+                                        {:id 2 :status part-status}
+                                        {:id 3 :status :dropped}]))]
+    (testing "a review or done epic with an open part warns"
+      (doseq [s [:review :done]]
+        (is (= [{:kind :epic-open-parts :severity :warning :open [2]}]
+               (map #(select-keys % [:kind :severity :open])
+                    (remove #(= :dangling-part (:kind %)) (problems s :in-progress)))))))
+    (testing "finished or dropped parts, and epics still being worked, are fine"
+      (is (empty? (filter #(= :epic-open-parts (:kind %)) (problems :done :done))))
+      (is (empty? (filter #(= :epic-open-parts (:kind %)) (problems :in-progress :ready)))))))
+
 (deftest dir-problems-missing-details
   (test-util/with-temp [tmp "canonical"]
     (let [dir (issues-dir tmp)]

@@ -206,10 +206,47 @@
       (when (and path (fs/exists? path))
         (slurp path)))))
 
+(defn- part-ids
+  "ISSUE's `:parts` as a set of ids; empty when the field is not a
+  collection (validation reports that separately)."
+  [issue]
+  (if (coll? (:parts issue)) (set (filter pos-int? (:parts issue))) #{}))
+
+(defn- reachable
+  "Ids reachable from ID by following `:parts` through PARTS-BY-ID."
+  [parts-by-id id]
+  (loop [seen #{} todo (vec (get parts-by-id id))]
+    (if-let [x (peek todo)]
+      (let [todo (pop todo)]
+        (if (contains? seen x)
+          (recur seen todo)
+          (recur (conj seen x) (into todo (get parts-by-id x)))))
+      seen)))
+
+(defn- part-cycles
+  "Each group of two or more epics that are transitively each other's
+  parts, once, as a sorted vector of ids. An issue listing itself is
+  `:self-part`, reported by validation."
+  [issues]
+  (let [parts-by-id (into {} (map (juxt :id part-ids)) issues)
+        reach (into {} (map (fn [id] [id (reachable parts-by-id id)])) (keys parts-by-id))
+        groups (->> (keys parts-by-id)
+                    (filter #(contains? (reach %) %))
+                    (group-by #(set (filter (fn [y] (and (contains? (reach %) y)
+                                                         (contains? (reach y) %)))
+                                            (reach %)))))]
+    (->> (keys groups)
+         (filter #(< 1 (count %)))
+         (map (comp vec sort))
+         sort
+         vec)))
+
 (defn dir-problems
-  "Cross-issue problems over ISSUES: duplicate ids, `:blocked-by` ids that
-  don't resolve to any issue in ISSUES, and issues whose `:details` file is
-  missing. Pure except for that last file-existence check."
+  "Cross-issue problems over ISSUES: duplicate ids, `:blocked-by` and
+  `:parts` ids that don't resolve to any issue in ISSUES, part cycles,
+  epics in review or done with parts still open, and issues whose
+  `:details` file is missing. Pure except for that last file-existence
+  check."
   [issues]
   (let [by-id (frequencies (map :id issues))
         dup-ids (->> by-id (filter #(> (val %) 1)) keys sort)
@@ -224,6 +261,28 @@
               :when (not (contains? known-ids blocker))]
           {:kind :dangling-blocked-by :severity :error :id (:id issue) :blocker blocker
            :msg (str "issue " (:id issue) " is blocked by " blocker ", which does not exist")})
+        dangling-part-problems
+        (for [issue issues
+              part (sort (part-ids issue))
+              :when (not (contains? known-ids part))]
+          {:kind :dangling-part :severity :error :id (:id issue) :part part
+           :msg (str "issue " (:id issue) " lists part " part ", which does not exist")})
+        cycle-problems
+        (for [ids (part-cycles issues)]
+          {:kind :part-cycle :severity :error :id (first ids) :cycle ids
+           :msg (str "issues " (str/join ", " ids) " are each other's parts")})
+        issue-by-id (into {} (map (juxt :id identity)) issues)
+        open-parts-problems
+        (for [issue issues
+              :when (contains? #{:review :done} (:status issue))
+              :let [open (->> (sort (part-ids issue))
+                              (keep issue-by-id)
+                              (filter #(contains? issue/open-statuses (:status %)))
+                              (map :id))]
+              :when (seq open)]
+          {:kind :epic-open-parts :severity :warning :id (:id issue) :open (vec open)
+           :msg (str "issue " (:id issue) " is " (name (:status issue))
+                     " but parts " (str/join ", " open) " are still open")})
         missing-details-problems
         (for [issue issues
               :when (and (:details issue)
@@ -231,7 +290,8 @@
                          (not (fs/exists? (details-path issue))))]
           {:kind :missing-details :severity :warning :id (:id issue)
            :msg (str "issue " (:id issue) " links to missing details file " (:details issue))})]
-    (vec (concat dup-problems dangling-problems missing-details-problems))))
+    (vec (concat dup-problems dangling-problems dangling-part-problems cycle-problems
+                 open-parts-problems missing-details-problems))))
 
 (def index-marker
   "The first line of a generated `README.md`, used to detect ownership."
