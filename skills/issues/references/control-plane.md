@@ -59,6 +59,8 @@ duplicates.
 issues list --status review --json
 issues list --type bug -p p1 --tag cli --json
 issues list --closed --json
+issues list --by-tag --json
+issues tags --json
 issues list --status done --json
 issues next --all --json
 issues status --all --json
@@ -74,6 +76,13 @@ lifecycle then priority; `next` sorts eligible ready issues by priority,
 project id, then numeric issue id. A null `next.issue` means no eligible
 ready work, not an empty backlog. Inspect inbox, blocked, or active work as
 appropriate rather than promoting something arbitrarily.
+
+`list --by-tag` returns `groups`, each `{tag, issues, counts}` by tag name
+with untagged issues last under a null tag; an issue with several tags is in
+each group. Effective tags are an issue's own plus those of issues in the
+same project that list it in `parts`, one level deep, and `--tag` matches
+them too. `tags` returns `tags` as `{tag, open, total}`, hiding tags with no
+open issues unless `--closed`. Both take the same scope options as `list`.
 
 Valid statuses: inbox, ready, in-progress, review, blocked, done, dropped.
 Types: feature, bug, chore, idea. Priorities: p0 through p3, with p0 highest.

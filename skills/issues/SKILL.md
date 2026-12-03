@@ -36,7 +36,7 @@ conventions. Reading the backlog does not authorize implementing it.
 
 Prefer `--json` or `--edn` for structured reads. Output is the command's
 data itself, without an exit/kind/data envelope. `list` and `inbox` return
-an `issues` array; `next` returns an `issue` object or null; `show` returns
+an `issues` array (`list --by-tag` returns `groups` instead); `next` returns an `issue` object or null; `show` returns
 the issue with `details-text`. Check exit status and stderr as well as stdout.
 For `add`, put `--json`/`--edn` before the command: flags after the title
 are reparsed for creation but do not select the output format in this version.
@@ -51,6 +51,8 @@ are reparsed for creation but do not select the output format in this version.
 | Cross-project overview of attention | `issues attention --json` |
 | Attention for a discovered project | `issues attention --project secrets --json` |
 | Open work across projects | `issues list --all --json` |
+| Open work grouped by stream of work | `issues list --by-tag --json` |
+| Which tags have open work | `issues tags --json` |
 
 For a named task, inspect its issue directly. For an open-ended local work
 session, inspect the local list before selecting work. Use global queries

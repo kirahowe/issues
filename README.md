@@ -27,6 +27,8 @@ issues list                          # open issues, sorted by lifecycle then pri
 issues next                          # highest-priority unblocked ready issue
 issues start 1 && issues review 1    # move it along; `done`, `drop`, `block`, `unblock` too
 issues show 1                        # metadata plus the details file, if any
+issues list --by-tag                 # one section per tag, for streams of work
+issues tags                          # each tag with its open issue count
 issues ui                            # browser board of every project at or below here
 issues prime                         # session briefing: where you are, what's in progress, what's next
 ```
@@ -43,10 +45,18 @@ issues doctor --all      # every problem; exit 2 when any is an error
 issues snapshot --json   # the whole cross-project data value
 ```
 
+A stream of work such as observability or evals is a tag. An issue's
+effective tags are its own plus those of any issue in the same project that
+lists it in `:parts` (one level, not recursive), so tagging an epic is enough
+to group its parts. `list --by-tag` and the board's tag view put an issue
+with several effective tags in each group and issues with none last under
+`(untagged)`; `list --tag` matches effective tags too.
+
 Every command takes `--json` or `--edn`. `issues ui` serves a read-only
 board on 127.0.0.1 (columns per status, one page per issue with its details
 rendered) and re-reads `.issues/` on every request, so CLI edits show up on
-refresh. By default it shows every project at or below the current directory
+refresh. `?group=tag` (the "by tag" link in the header) lays the board out as
+one swimlane per tag, each with the status columns. By default it shows every project at or below the current directory
 (starting from the enclosing project's root when run inside one), nested
 projects included, crawling as deep as the configured `:max-depth`.
 `--local` narrows to the one project at or above the directory, `--project
@@ -55,7 +65,8 @@ projects included, crawling as deep as the configured `:max-depth`.
 `issues tui` opens a terminal inbox of everything in `review` across the
 configured roots, or one project's with `--project <id>`, with each issue's
 receipted criteria count (`3/4!` when something is unchecked or has no
-receipt). Open an issue to read its details, then press `a` to approve it (`done`), `c` to request
+receipt). Issues are grouped under their tag, with an issue in several groups
+listed once, under the first by name. Open an issue to read its details, then press `a` to approve it (`done`), `c` to request
 changes (back to `ready`, where `next` and the agent pick it up again) or
 `r` to reject it (`dropped`). Each verdict asks for a note: optional for
 approve and reject, required for changes. A note goes into the details
