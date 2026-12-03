@@ -24,12 +24,14 @@
 (defn matches?
   "True when ISSUE satisfies every non-nil criterion in CRITERIA: `:status`,
   `:type`, `:priority` by equality, `:tag` by membership in `:tags`, and
-  `:text` as a case-insensitive substring of the title."
+  `:text` as a case-insensitive substring of the title. When ISSUE carries
+  `:effective-tags` (see `with-effective-tags`), `:tag` matches those, so
+  an epic's tag finds its parts."
   [issue {:keys [status type priority tag text]}]
   (and (or (nil? status) (= status (:status issue)))
        (or (nil? type) (= type (:type issue)))
        (or (nil? priority) (= priority (:priority issue)))
-       (or (nil? tag) (contains? (set (:tags issue)) tag))
+       (or (nil? tag) (contains? (set (or (:effective-tags issue) (:tags issue))) tag))
        (or (nil? text)
            (str/includes? (str/lower-case (str (:title issue))) (str/lower-case text)))))
 
@@ -142,3 +144,63 @@
      :total (+ done open)
      :open open
      :dropped (count (filter #(= :dropped (:status %)) parts))}))
+
+(defn- inherited-index
+  "Map of `[project child-id]` -> the union of the tags of every issue in
+  ISSUES that lists that child in `:parts`."
+  [issues]
+  (reduce (fn [acc epic]
+            (reduce (fn [acc child] (update acc [(:project epic) child] (fnil into #{}) (:tags epic)))
+                    acc
+                    (:parts epic)))
+          {}
+          issues))
+
+(defn effective-tags
+  "ISSUE's own `:tags` plus those of every issue in ISSUES (the whole
+  scope, not a filtered view) that lists it in `:parts`. One level only:
+  an epic's own inherited tags are not passed on, so a stream's tag
+  reaches its direct parts and no further."
+  [issue issues]
+  (into (set (:tags issue)) (get (inherited-index issues) [(:project issue) (:id issue)])))
+
+(defn with-effective-tags
+  "ISSUES, each with `:effective-tags` computed against ISSUES as a whole.
+  Compute this once over the full scope before filtering, so an epic that
+  the filter drops still lends its tags."
+  [issues]
+  (let [index (inherited-index issues)]
+    (mapv #(assoc % :effective-tags
+                  (into (set (:tags %)) (get index [(:project %) (:id %)])))
+          issues)))
+
+(defn group-by-tag
+  "ISSUES grouped into `[{:tag :issues :counts}]`, by tag name, each group's
+  issues in `sort-issues` order and `:counts` as in `counts`. An issue
+  with several effective tags appears in each group; issues with none go
+  last under `:tag nil`, only when there are any. Effective tags come from
+  SCOPE (default ISSUES), so a caller showing a filtered subset passes the
+  full collection as SCOPE."
+  ([issues] (group-by-tag issues issues))
+  ([issues scope]
+   (let [index (inherited-index scope)
+         tags-of (fn [i] (into (set (:tags i)) (get index [(:project i) (:id i)])))
+         by-tag (reduce (fn [acc i]
+                          (let [ts (tags-of i)]
+                            (reduce #(update %1 %2 (fnil conj []) i) acc (or (seq ts) [nil]))))
+                        {}
+                        issues)
+         group (fn [tag] {:tag tag
+                          :issues (sort-issues (get by-tag tag))
+                          :counts (counts (get by-tag tag))})]
+     (vec (concat (map group (sort (remove nil? (keys by-tag))))
+                  (when (contains? by-tag nil) [(group nil)]))))))
+
+(defn tag-counts
+  "Each effective tag in ISSUES with its number of issues, as
+  `[{:tag :open :total}]` by tag name. `:open` counts issues still open."
+  [issues]
+  (->> (group-by-tag issues)
+       (remove #(nil? (:tag %)))
+       (mapv (fn [{:keys [tag issues]}]
+               {:tag tag :open (count (filter open? issues)) :total (count issues)}))))

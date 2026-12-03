@@ -88,3 +88,62 @@
       (is (= {:done 2 :total 3 :open 1 :dropped 1} (query/progress epic index))))
     (testing "progress of an empty epic"
       (is (= {:done 0 :total 0 :open 0 :dropped 0} (query/progress (mk 2 :done) index))))))
+
+(deftest effective-tags-inherit-from-epics
+  (let [epic (issue 1 :in-progress :p1 :tags #{"evals"} :parts #{2 3})
+        child (issue 2 :ready :p1 :tags #{"cli"})
+        other-project (issue 2 :ready :p1 :project "q")
+        issues [epic child (issue 3 :ready :p1) other-project (issue 4 :ready :p1)]]
+    (testing "own tags plus the tags of epics listing the issue"
+      (is (= #{"cli" "evals"} (query/effective-tags child issues)))
+      (is (= #{"evals"} (query/effective-tags (issue 3 :ready :p1) issues))))
+    (testing "an issue of another project does not inherit"
+      (is (= #{} (query/effective-tags other-project issues))))
+    (testing "an absent or nil :parts is fine"
+      (is (= #{} (query/effective-tags (issue 4 :ready :p1) [(assoc epic :parts nil) (issue 4 :ready :p1)]))))
+    (testing "inheritance stops after one level"
+      (let [top (issue 10 :ready :p1 :tags #{"stream"} :parts #{11})
+            mid (issue 11 :ready :p1 :tags #{"mid"} :parts #{12})
+            leaf (issue 12 :ready :p1)]
+        (is (= #{"mid"} (query/effective-tags leaf [top mid leaf])))
+        (is (= #{"mid" "stream"} (query/effective-tags mid [top mid leaf])))))))
+
+(deftest with-effective-tags-annotates-and-feeds-tag-filter
+  (let [issues (query/with-effective-tags [(issue 1 :ready :p1 :tags #{"evals"} :parts #{2})
+                                           (issue 2 :ready :p1)])]
+    (is (= #{"evals"} (:effective-tags (second issues))))
+    (is (= [1 2] (map :id (query/filter-issues issues {:tag "evals"}))))
+    (is (= [2] (map :id (query/filter-issues issues {:status :ready :tag "evals" :text "2"}))))))
+
+(deftest group-by-tag-groups-sorts-and-leaves-untagged-last
+  (let [issues [(issue 1 :ready :p2 :tags #{"obs" "cd"})
+                (issue 2 :in-progress :p3 :tags #{"cd"})
+                (issue 3 :ready :p0)
+                (issue 4 :ready :p0 :tags #{"obs"})]
+        groups (query/group-by-tag issues)]
+    (testing "groups by tag name, untagged last"
+      (is (= ["cd" "obs" nil] (map :tag groups))))
+    (testing "an issue with several tags appears in each group"
+      (is (= [1 2] (map :id (:issues (first groups)))))
+      (is (= [4 1] (map :id (:issues (second groups))))))
+    (testing "issues sort by lifecycle, priority, then id"
+      (is (= [3] (map :id (:issues (last groups))))))
+    (testing "counts per group"
+      (is (= {:ready 1 :in-progress 1 :total 2} (select-keys (:counts (first groups)) [:ready :in-progress :total]))))
+    (testing "no untagged group when everything is tagged"
+      (is (= ["cd"] (map :tag (query/group-by-tag [(issue 2 :ready :p1 :tags #{"cd"})])))))
+    (testing "empty input gives no groups"
+      (is (= [] (query/group-by-tag []))))))
+
+(deftest group-by-tag-uses-the-whole-scope-for-inheritance
+  (let [epic (issue 1 :done :p1 :tags #{"evals"} :parts #{2})
+        child (issue 2 :ready :p1)]
+    (is (= ["evals"] (map :tag (query/group-by-tag [child] [epic child]))))
+    (is (= [nil] (map :tag (query/group-by-tag [child]))))))
+
+(deftest tag-counts-counts-open-issues
+  (let [issues [(issue 1 :ready :p1 :tags #{"a"})
+                (issue 2 :done :p1 :tags #{"a" "b"})
+                (issue 3 :ready :p1)]]
+    (is (= [{:tag "a" :open 1 :total 2} {:tag "b" :open 0 :total 1}]
+           (query/tag-counts issues)))))
