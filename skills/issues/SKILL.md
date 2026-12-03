@@ -185,6 +185,9 @@ A single bare number fails the same way as for `blocked-by`, below.
   `--status` to see finished ones.
 - `issues review 12` refuses while any part is open, and lists them.
   `--force` skips it.
+- The board (`issues ui`) badges an epic with `done/total`, links a part to its
+  epic, and `?epic=12` narrows it to that epic's parts. The review inbox in
+  `issues tui` shows the same progress and parts.
 - `doctor` errors on `dangling-part` and `part-cycle`, and warns on
   `epic-open-parts` (an epic in review or done with an open part).
 

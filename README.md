@@ -56,18 +56,26 @@ Every command takes `--json` or `--edn`. `issues ui` serves a read-only
 board on 127.0.0.1 (columns per status, one page per issue with its details
 rendered) and re-reads `.issues/` on every request, so CLI edits show up on
 refresh. `?group=tag` (the "by tag" link in the header) lays the board out as
-one swimlane per tag, each with the status columns. By default it shows every project at or below the current directory
-(starting from the enclosing project's root when run inside one), nested
-projects included, crawling as deep as the configured `:max-depth`.
-`--local` narrows to the one project at or above the directory, `--project
-<id>` picks a discovered project, and `--all` spans every configured root.
+one swimlane per tag, each with the status columns. An epic's card shows a
+`3/5` progress badge and a part's card links back to its epic (`↑ #12`). An
+epic's page lists its parts with their live status, and `?epic=12` (the
+"view parts on board" link) narrows the board to those parts. By default
+it shows every project at or below the current directory (starting from
+the enclosing project's root when run inside one), nested projects
+included, crawling as deep as the configured `:max-depth`. `--local`
+narrows to the one project at or above the directory, `--project <id>`
+picks a discovered project, and `--all` spans every configured root.
 
 `issues tui` opens a terminal inbox of everything in `review` across the
 configured roots, or one project's with `--project <id>`, with each issue's
 receipted criteria count (`3/4!` when something is unchecked or has no
 receipt). Issues are grouped under their tag, with an issue in several groups
-listed once, under the first by name. Open an issue to read its details, then press `a` to approve it (`done`), `c` to request
-changes (back to `ready`, where `next` and the agent pick it up again) or
+listed once, under the first by name. An epic's row carries its `[3/5]`
+progress, and its detail view lists the parts with their status (a part
+shows the epic it belongs to), even when those are not in review. Open an
+issue to read its details, then press `a` to approve it (`done`), `c` to
+request changes (back to `ready`, where `next` and the agent pick it up
+again) or
 `r` to reject it (`dropped`). Each verdict asks for a note: optional for
 approve and reject, required for changes. A note goes into the details
 file as a dated line under `## Log`, such as `- 2026-10-19 changes
