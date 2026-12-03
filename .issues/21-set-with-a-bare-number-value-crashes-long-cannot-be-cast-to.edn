@@ -1,0 +1,11 @@
+{:id 21
+ :title "set with a bare number value crashes: Long cannot be cast to CharSequence"
+ :status :inbox
+ :type :bug
+ :priority :p2
+ :created "2026-12-03"
+ :updated "2026-12-03"
+ :tags #{}
+ :blocked-by #{}
+ :related #{"issues#18"}
+ :details "21-set-with-a-bare-number-value-crashes-long-cannot-be-cast-to.md"}
