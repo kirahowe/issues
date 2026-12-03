@@ -29,6 +29,11 @@
     ".count{color:var(--muted);font-weight:400;margin-left:6px;font-size:12px}"
     "main.board{display:grid;grid-template-columns:repeat(5,minmax(210px,1fr));gap:12px;"
     "padding:16px 24px;overflow-x:auto}"
+    ".lane{padding-top:8px}"
+    ".lane>h2{margin:0;padding:8px 24px 0;font-size:15px}"
+    ".lane main.board{padding-top:8px}"
+    "nav.mode a{color:var(--muted);text-decoration:none;margin-right:10px}"
+    "nav.mode a.on{color:var(--fg);font-weight:600}"
     ".column h2{font-size:12px;text-transform:uppercase;letter-spacing:.04em;"
     "color:var(--muted);margin:0 0 8px}"
     ".card{display:block;background:var(--card);border:1px solid var(--line);"
@@ -96,40 +101,75 @@
    (when (seq (:blocked-by issue))
      [:div.blocked "blocked by " (str/join ", " (sort (:blocked-by issue)))])])
 
+(defn- board-href
+  "The board URL for FILTER-ID and GROUP (`:tag` or nil), keeping both."
+  [filter-id group]
+  (let [params (cond-> [] filter-id (conj (str "project=" filter-id)) group (conj "group=tag"))]
+    (str "/" (when (seq params) (str "?" (str/join "&" params))))))
+
 (defn- project-nav
-  [projects filter-id]
+  [projects filter-id group]
   [:nav.projects
-   [:a {:href "/" :class (when-not filter-id "on")} "all"]
+   [:a {:href (board-href nil group) :class (when-not filter-id "on")} "all"]
    (for [p projects]
-     [:a {:href (str "/?project=" (:id p)) :class (when (= filter-id (:id p)) "on")}
+     [:a {:href (board-href (:id p) group) :class (when (= filter-id (:id p)) "on")}
       (:id p)
       [:span.count (count (filter query/open? (:issues p)))]])])
 
+(defn- group-nav
+  [filter-id group]
+  [:nav.mode
+   [:a {:href (board-href filter-id nil) :class (when-not group "on")} "by status"]
+   [:a {:href (board-href filter-id :tag) :class (when group "on")} "by tag"]])
+
+(defn- columns-view
+  "The status columns for ISSUES."
+  [issues multi?]
+  (let [by-status (group-by :status issues)]
+    [:main.board
+     (for [status columns]
+       [:section.column
+        [:h2 (label status) [:span.count (count (by-status status))]]
+        (for [issue (by-status status)] (card issue multi?))])]))
+
+(defn- lanes-view
+  "One swimlane per tag over the open ISSUES, each with the status columns.
+  Effective tags come from SCOPE, every issue of the shown projects, so an
+  epic lends its tag to its parts; an issue with several tags shows in
+  each lane."
+  [issues scope multi?]
+  (for [{:keys [tag issues]} (query/group-by-tag issues scope)]
+    [:section.lane
+     [:h2 (or tag "untagged") [:span.count (count issues)]]
+     (columns-view issues multi?)]))
+
 (defn board-page
   "The board over PROJECTS (each `{:id :issues}`), optionally narrowed to
-  FILTER-ID when there are several."
-  [projects filter-id]
-  (let [multi? (> (count projects) 1)
-        shown (if filter-id (filter #(= filter-id (:id %)) projects) projects)
-        issues (query/by-priority (mapcat :issues shown))
-        by-status (group-by :status issues)
-        closed (concat (by-status :done) (by-status :dropped))
-        title (if multi? "issues" (str (:id (first projects)) " issues"))]
-    (page title {:refresh? true}
-          [:header
-           [:h1 title]
-           (when multi? (project-nav projects filter-id))]
-          [:main.board
-           (for [status columns]
-             [:section.column
-              [:h2 (label status) [:span.count (count (by-status status))]]
-              (for [issue (by-status status)] (card issue multi?))])]
-          [:details.closed
-           [:summary "Done " (count (by-status :done))
-            " · Dropped " (count (by-status :dropped))]
-           [:ul (for [issue closed]
-                  [:li [:a {:href (issue-href issue)} (issue-label issue multi?)]
-                   " " (:title issue) [:span.muted " " (name (:status issue))]])]])))
+  FILTER-ID when there are several. GROUP `:tag` lays it out as one
+  swimlane per tag instead of one set of columns."
+  ([projects filter-id] (board-page projects filter-id nil))
+  ([projects filter-id group]
+   (let [multi? (> (count projects) 1)
+         shown (if filter-id (filter #(= filter-id (:id %)) projects) projects)
+         all (mapcat :issues shown)
+         by-status (group-by :status all)
+         open-issues (query/by-priority (filter #((set columns) (:status %)) all))
+         closed (concat (by-status :done) (by-status :dropped))
+         title (if multi? "issues" (str (:id (first projects)) " issues"))]
+     (page title {:refresh? true}
+           [:header
+            [:h1 title]
+            (when multi? (project-nav projects filter-id group))
+            (group-nav filter-id group)]
+           (if group
+             (lanes-view open-issues all multi?)
+             (columns-view open-issues multi?))
+           [:details.closed
+            [:summary "Done " (count (by-status :done))
+             " · Dropped " (count (by-status :dropped))]
+            [:ul (for [issue closed]
+                   [:li [:a {:href (issue-href issue)} (issue-label issue multi?)]
+                    " " (:title issue) [:span.muted " " (name (:status issue))]])]]))))
 
 (defn- set-cell [s] (if (seq s) (str/join ", " (sort-by str s)) "-"))
 
@@ -183,7 +223,7 @@
 
 (defn handler
   "A Ring handler over LOAD, a function returning the current vector of
-  projects (each `{:id :issues}`). Routes: `/` (board, `?project=` filter)
+  projects (each `{:id :issues}`). Routes: `/` (board; `?project=` filters and `?group=tag` lays it out as swimlanes)
   and `/i/<project>/<id>`; anything else is 404."
   [load]
   (fn [{:keys [uri query-string]}]
@@ -194,7 +234,9 @@
           (html-response 200 (issue-page issue multi?))
           (html-response 404 (page "not found" {} [:p "no such issue"])))
         (if (= "/" uri)
-          (html-response 200 (board-page projects (get (parse-query query-string) "project")))
+          (html-response 200 (let [params (parse-query query-string)]
+                               (board-page projects (get params "project")
+                                           (when (= "tag" (get params "group")) :tag))))
           (html-response 404 (page "not found" {} [:p "no such page"])))))))
 
 (defn start!

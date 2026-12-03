@@ -57,7 +57,12 @@
       (is (str/includes? all "epsilon#1"))
       (is (str/includes? all "nav class=\"projects\""))
       (is (str/includes? only "epsilon#1"))
-      (is (not (str/includes? only "alpha#1"))))))
+      (is (not (str/includes? only "alpha#1")))
+      (testing "the group toggle and project links keep each other's params"
+        (let [grouped (:body (get-page handler "/" "project=epsilon&group=tag"))]
+          (is (str/includes? grouped "href=\"/?project=epsilon\""))
+          (is (str/includes? grouped "href=\"/?project=alpha&amp;group=tag\""))
+          (is (str/includes? grouped "class=\"lane\"")))))))
 
 (deftest http-round-trip
   (test-util/with-temp [tmp "canonical"]
@@ -70,3 +75,30 @@
         (is (= 404 (:status (http/get (str url "nope") {:throw false}))))
         (finally
           (stop))))))
+
+(deftest board-grouped-by-tag
+  (let [mk (fn [id title status tags & {:as more}]
+             (merge {:id id :project "p" :ref (str "p#" id) :title title :status status
+                     :type :feature :priority :p2 :tags tags :blocked-by #{}}
+                    more))
+        projects [{:id "p"
+                   :issues [(mk 1 "Epic stream" :in-progress #{"evals"} :parts #{2})
+                            (mk 2 "Scorer part" :ready #{})
+                            (mk 3 "Runner" :ready #{"cd" "evals"})
+                            (mk 4 "Loose end" :inbox #{})
+                            (mk 5 "Shipped" :done #{"cd"})]}]
+        handler (ui/handler (fn [] projects))
+        grouped (:body (get-page handler "/" "group=tag"))
+        lane-titles (map second (re-seq #"<section class=\"lane\"><h2>([a-z]+)" grouped))]
+    (testing "one lane per tag, untagged last, open issues only"
+      (is (= ["cd" "evals" "untagged"] lane-titles))
+      (is (not (str/includes? (subs grouped 0 (str/index-of grouped "<details")) "Shipped"))))
+    (testing "an epic lends its tag, and a multi-tag issue shows in each lane"
+      (is (= 2 (count (re-seq #"Runner</div>" grouped))))
+      (is (= 1 (count (re-seq #"Scorer part</div>" grouped)))))
+    (testing "each lane has the status columns"
+      (is (= 3 (count (re-seq #"<h2>Inbox" grouped)))))
+    (testing "the default board has no lanes and links the toggle"
+      (let [plain (:body (get-page handler "/"))]
+        (is (not (str/includes? plain "class=\"lane\"")))
+        (is (str/includes? plain "href=\"/?group=tag\""))))))
