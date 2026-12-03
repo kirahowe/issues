@@ -102,3 +102,44 @@
       (let [plain (:body (get-page handler "/"))]
         (is (not (str/includes? plain "class=\"lane\"")))
         (is (str/includes? plain "href=\"/?group=tag\""))))))
+
+(deftest board-shows-epics-and-parts
+  (let [mk (fn [project id title status & {:as more}]
+             (merge {:id id :project project :ref (str project "#" id) :title title
+                     :status status :type :feature :priority :p2 :tags #{} :blocked-by #{}}
+                    more))
+        projects [{:id "p"
+                   :issues [(mk "p" 1 "Epic stream" :in-progress :parts #{2 3 4 9})
+                            (mk "p" 2 "Scorer part" :ready)
+                            (mk "p" 3 "Runner part" :done)
+                            (mk "p" 4 "Dropped part" :dropped)
+                            (mk "p" 5 "Unrelated" :ready)]}
+                  {:id "q" :issues [(mk "q" 2 "Other project" :ready)]}]
+        handler (ui/handler (fn [] projects))
+        board (:body (get-page handler "/"))]
+    (testing "an epic card has a done/total badge; dropped parts are not counted"
+      (is (str/includes? board "<span class=\"badge\" title=\"parts done\">1/2</span>")))
+    (testing "a part card links to its epic, and other issues do not"
+      (is (str/includes? board "href=\"/i/p/1\" title=\"Epic stream\">↑ #1</a>"))
+      (is (= 1 (count (re-seq #"↑ #1<" board)))))
+    (testing "?epic narrows the board to that epic's parts and keeps the other params"
+      (let [narrowed (:body (get-page handler "/" "epic=1&project=p&group=tag"))]
+        (is (str/includes? narrowed "Scorer part"))
+        (is (str/includes? narrowed "Runner part"))
+        (is (not (str/includes? narrowed "Unrelated")))
+        (is (not (str/includes? narrowed "Other project")))
+        (is (str/includes? narrowed "href=\"/?project=p&amp;epic=1\""))
+        (is (str/includes? narrowed "href=\"/?project=q&amp;group=tag&amp;epic=1\""))))
+    (testing "the epic's page lists parts with status and links to the narrowed board"
+      (let [body (:body (get-page handler "/i/p/1"))]
+        (is (str/includes? body "<h2>Parts</h2>"))
+        (is (str/includes? body "1/2 done, 1 dropped"))
+        (is (str/includes? body "<a href=\"/i/p/2\">#2</a> Scorer part<span class=\"muted\"> ready"))
+        (is (str/includes? body "<a href=\"/i/p/4\">#4</a> Dropped part<span class=\"muted\"> dropped"))
+        (is (not (str/includes? body "/i/p/9")))
+        (is (str/includes? body "href=\"/?project=p&amp;epic=1\">view parts on board"))))
+    (testing "a part's page names its epic, in its own project only"
+      (is (str/includes? (:body (get-page handler "/i/p/2"))
+                         "<dt>part of</dt><dd><a href=\"/i/p/1\">#1 Epic stream</a></dd>"))
+      (is (not (str/includes? (:body (get-page handler "/i/q/2")) "part of")))
+      (is (not (str/includes? (:body (get-page handler "/i/p/5")) "<h2>Parts</h2>"))))))

@@ -36,10 +36,14 @@
     "nav.mode a.on{color:var(--fg);font-weight:600}"
     ".column h2{font-size:12px;text-transform:uppercase;letter-spacing:.04em;"
     "color:var(--muted);margin:0 0 8px}"
-    ".card{display:block;background:var(--card);border:1px solid var(--line);"
+    ".card{position:relative;display:block;background:var(--card);border:1px solid var(--line);"
     "border-left-width:4px;border-radius:6px;padding:8px 10px;margin-bottom:8px;"
     "color:inherit;text-decoration:none}"
     ".card:hover{border-color:var(--accent)}"
+    ".card a.stretch{position:absolute;inset:0}"
+    ".card .epic-ref{position:relative;font-size:12px;margin-top:4px}"
+    ".badge{font-size:11px;border:1px solid var(--line);border-radius:10px;padding:0 6px;"
+    "margin-left:auto;color:var(--fg)}"
     ".card-head{display:flex;gap:8px;font-size:12px;color:var(--muted)}"
     ".card-title{margin-top:4px}"
     ".pri-p0{border-left-color:#dc2626}.pri-p1{border-left-color:#f59e0b}"
@@ -86,14 +90,32 @@
           [:style (h/raw css)]]
          (into [:body] body)])))
 
+(defn- context
+  "What the views need to resolve epics and parts: the `:scope` (every
+  issue of every project, so a filter never hides an epic) and its
+  `:index`."
+  [scope]
+  {:scope scope :index (query/index-issues scope)})
+
+(defn- progress-text
+  [epic index]
+  (let [{:keys [done total]} (query/progress epic index)] (str done "/" total)))
+
 (defn card
-  [issue multi?]
-  [:a.card {:href (issue-href issue) :class (str "pri-" (name (:priority issue :p2)))}
+  "ISSUE as a board card. CTX is from `context`: an epic gets a `done/total`
+  badge and a part a link to each of its epics."
+  [issue multi? {:keys [scope index]}]
+  [:div.card {:class (str "pri-" (name (:priority issue :p2)))}
+   [:a.stretch {:href (issue-href issue) :aria-label (:title issue)}]
    [:div.card-head
     [:span.id (issue-label issue multi?)]
     [:span.pri (pri issue)]
-    [:span.type (name (:type issue :feature))]]
+    [:span.type (name (:type issue :feature))]
+    (when (query/epic? issue)
+      [:span.badge {:title "parts done"} (progress-text issue index)])]
    [:div.card-title (:title issue)]
+   (for [e (query/epics-of issue scope)]
+     [:div.epic-ref [:a {:href (issue-href e) :title (:title e)} "↑ #" (:id e)]])
    (when-let [w (:workspace issue)]
      [:div.blocked "in workspace " w (when (:conflict issue) " (copies disagree)")])
    (when (seq (:tags issue))
@@ -102,56 +124,72 @@
      [:div.blocked "blocked by " (str/join ", " (sort (:blocked-by issue)))])])
 
 (defn- board-href
-  "The board URL for FILTER-ID and GROUP (`:tag` or nil), keeping both."
-  [filter-id group]
-  (let [params (cond-> [] filter-id (conj (str "project=" filter-id)) group (conj "group=tag"))]
-    (str "/" (when (seq params) (str "?" (str/join "&" params))))))
+  "The board URL for FILTER-ID, GROUP (`:tag` or nil) and EPIC (an id or
+  nil), keeping all three."
+  ([filter-id group] (board-href filter-id group nil))
+  ([filter-id group epic]
+   (let [params (cond-> []
+                  filter-id (conj (str "project=" filter-id))
+                  group (conj "group=tag")
+                  epic (conj (str "epic=" epic)))]
+     (str "/" (when (seq params) (str "?" (str/join "&" params)))))))
 
 (defn- project-nav
-  [projects filter-id group]
+  [projects filter-id group epic]
   [:nav.projects
-   [:a {:href (board-href nil group) :class (when-not filter-id "on")} "all"]
+   [:a {:href (board-href nil group epic) :class (when-not filter-id "on")} "all"]
    (for [p projects]
-     [:a {:href (board-href (:id p) group) :class (when (= filter-id (:id p)) "on")}
+     [:a {:href (board-href (:id p) group epic) :class (when (= filter-id (:id p)) "on")}
       (:id p)
       [:span.count (count (filter query/open? (:issues p)))]])])
 
 (defn- group-nav
-  [filter-id group]
+  [filter-id group epic]
   [:nav.mode
-   [:a {:href (board-href filter-id nil) :class (when-not group "on")} "by status"]
-   [:a {:href (board-href filter-id :tag) :class (when group "on")} "by tag"]])
+   [:a {:href (board-href filter-id nil epic) :class (when-not group "on")} "by status"]
+   [:a {:href (board-href filter-id :tag epic) :class (when group "on")} "by tag"]])
 
 (defn- columns-view
   "The status columns for ISSUES."
-  [issues multi?]
+  [issues multi? ctx]
   (let [by-status (group-by :status issues)]
     [:main.board
      (for [status columns]
        [:section.column
         [:h2 (label status) [:span.count (count (by-status status))]]
-        (for [issue (by-status status)] (card issue multi?))])]))
+        (for [issue (by-status status)] (card issue multi? ctx))])]))
 
 (defn- lanes-view
   "One swimlane per tag over the open ISSUES, each with the status columns.
   Effective tags come from SCOPE, every issue of the shown projects, so an
   epic lends its tag to its parts; an issue with several tags shows in
   each lane."
-  [issues scope multi?]
+  [issues scope multi? ctx]
   (for [{:keys [tag issues]} (query/group-by-tag issues scope)]
     [:section.lane
      [:h2 (or tag "untagged") [:span.count (count issues)]]
-     (columns-view issues multi?)]))
+     (columns-view issues multi? ctx)]))
+
+(defn- epic-parts
+  "The parts, among ISSUES, of the epic with id EPIC in each shown project."
+  [issues epic index]
+  (mapcat #(query/parts-of % index)
+          (filter #(and (= epic (:id %)) (query/epic? %)) issues)))
 
 (defn board-page
   "The board over PROJECTS (each `{:id :issues}`), optionally narrowed to
   FILTER-ID when there are several. GROUP `:tag` lays it out as one
-  swimlane per tag instead of one set of columns."
-  ([projects filter-id] (board-page projects filter-id nil))
-  ([projects filter-id group]
+  swimlane per tag instead of one set of columns. EPIC, an issue id,
+  narrows it to the parts of that epic. Epic badges and part links are
+  resolved against every project's issues, whatever the filter."
+  ([projects filter-id] (board-page projects filter-id nil nil))
+  ([projects filter-id group] (board-page projects filter-id group nil))
+  ([projects filter-id group epic]
    (let [multi? (> (count projects) 1)
          shown (if filter-id (filter #(= filter-id (:id %)) projects) projects)
-         all (mapcat :issues shown)
+         ctx (context (vec (mapcat :issues projects)))
+         shown-issues (vec (mapcat :issues shown))
+         all (if epic (epic-parts shown-issues epic (:index ctx)) shown-issues)
          by-status (group-by :status all)
          open-issues (query/by-priority (filter #((set columns) (:status %)) all))
          closed (concat (by-status :done) (by-status :dropped))
@@ -159,11 +197,14 @@
      (page title {:refresh? true}
            [:header
             [:h1 title]
-            (when multi? (project-nav projects filter-id group))
-            (group-nav filter-id group)]
+            (when multi? (project-nav projects filter-id group epic))
+            (group-nav filter-id group epic)
+            (when epic
+              [:span.muted "parts of #" epic " "
+               [:a {:href (board-href filter-id group)} "show all"]])]
            (if group
-             (lanes-view open-issues all multi?)
-             (columns-view open-issues multi?))
+             (lanes-view open-issues shown-issues multi? ctx)
+             (columns-view open-issues multi? ctx))
            [:details.closed
             [:summary "Done " (count (by-status :done))
              " · Dropped " (count (by-status :dropped))]
@@ -174,8 +215,13 @@
 (defn- set-cell [s] (if (seq s) (str/join ", " (sort-by str s)) "-"))
 
 (defn issue-page
-  [issue multi?]
-  (let [href (fn [id] (str "/i/" (:project issue) "/" id))]
+  "ISSUE's page. SCOPE is every issue of every project, to resolve the
+  epics ISSUE belongs to and, for an epic, its parts with live status."
+  [issue multi? scope]
+  (let [href (fn [id] (str "/i/" (:project issue) "/" id))
+        index (query/index-issues scope)
+        epics (query/epics-of issue scope)
+        parts (query/parts-of issue index)]
     (page (str (issue-label issue multi?) " " (:title issue)) {}
           [:header
            [:a.back {:href "/"} "← board"]
@@ -189,12 +235,27 @@
             [:dt "created"] [:dd (:created issue)]
             [:dt "updated"] [:dd (:updated issue)]
             [:dt "tags"] [:dd (set-cell (:tags issue))]
+            (when (seq epics)
+              (list [:dt "part of"]
+                    [:dd (interpose ", " (for [e epics]
+                                           [:a {:href (issue-href e)} (str "#" (:id e) " " (:title e))]))]))
             [:dt "blocked by"] [:dd (if (seq (:blocked-by issue))
                                       (interpose ", " (for [b (sort (:blocked-by issue))]
                                                         [:a {:href (href b)} (str "#" b)]))
                                       "-")]
             [:dt "related"] [:dd (set-cell (:related issue))]
             [:dt "file"] [:dd [:code (:file issue)]]]
+           (when (query/epic? issue)
+             (let [{:keys [dropped]} (query/progress issue index)]
+               [:section.parts
+                [:h2 "Parts"]
+                [:p (progress-text issue index) " done"
+                 (when (pos? dropped) (str ", " dropped " dropped")) " · "
+                 [:a {:href (str "/?project=" (:project issue) "&epic=" (:id issue))}
+                  "view parts on board"]]
+                [:ul (for [p parts]
+                       [:li [:a {:href (issue-href p)} (str "#" (:id p))] " " (:title p)
+                        [:span.muted " " (name (:status p))]])]]))
            (if-let [text (store/read-details issue)]
              (markdown/render text)
              [:p.muted "No details file yet. Run "
@@ -223,7 +284,8 @@
 
 (defn handler
   "A Ring handler over LOAD, a function returning the current vector of
-  projects (each `{:id :issues}`). Routes: `/` (board; `?project=` filters and `?group=tag` lays it out as swimlanes)
+  projects (each `{:id :issues}`). Routes: `/` (board; `?project=` filters, `?group=tag` lays it out as swimlanes and
+  `?epic=N` narrows it to that epic's parts)
   and `/i/<project>/<id>`; anything else is 404."
   [load]
   (fn [{:keys [uri query-string]}]
@@ -231,12 +293,13 @@
           multi? (> (count projects) 1)]
       (if-let [[_ project-id id] (re-matches #"/i/([^/]+)/(\d+)" uri)]
         (if-let [issue (find-issue projects project-id (parse-long id))]
-          (html-response 200 (issue-page issue multi?))
+          (html-response 200 (issue-page issue multi? (vec (mapcat :issues projects))))
           (html-response 404 (page "not found" {} [:p "no such issue"])))
         (if (= "/" uri)
           (html-response 200 (let [params (parse-query query-string)]
                                (board-page projects (get params "project")
-                                           (when (= "tag" (get params "group")) :tag))))
+                                           (when (= "tag" (get params "group")) :tag)
+                                           (some-> (get params "epic") parse-long))))
           (html-response 404 (page "not found" {} [:p "no such page"])))))))
 
 (defn start!

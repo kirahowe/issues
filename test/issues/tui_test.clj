@@ -159,7 +159,7 @@
 
 (deftest epics-in-the-inbox
   (let [plain #(str/replace % #"\u001b\[[0-9;?]*[A-Za-z]" "")
-        [epic part done] epic-scope
+        [epic part] epic-scope
         review-epic (last epic-scope)
         lines (fn [x] (map plain (tui/detail-body x 60 epic-scope)))]
     (testing "an epic shows progress, dropped count and its parts with live status"
