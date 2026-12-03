@@ -64,6 +64,15 @@
   (is (= #{"a" "b"} (:tags (issue/normalize {:tags ["a" "b"]}))))
   (is (= #{1 2} (:blocked-by (issue/normalize {:blocked-by (list 1 2)})))))
 
+(deftest parts-round-trip-after-blocked-by
+  (let [m (assoc valid-issue :parts #{12 3 4})
+        rendered (issue/render-string m)]
+    (is (re-find #":blocked-by #\{\}\n :parts #\{3 4 12\}\n :related" rendered))
+    (is (= m (issue/parse-string rendered)))
+    (is (= rendered (issue/render-string (issue/parse-string rendered))))
+    (is (= #{1 2} (:parts (issue/normalize {:parts [1 2]}))))
+    (is (not (contains? (issue/new-issue {:id 1 :title "t" :today "2026-09-01"}) :parts)))))
+
 (deftest normalize-does-not-add-missing-keys
   (is (= #{:id} (set (keys (issue/normalize {:id 1}))))))
 
@@ -109,6 +118,10 @@
            (map :kind (issue/validate (assoc valid-issue :blocked-by #{-1}))))))
   (testing "self-block"
     (is (= [:self-block] (map :kind (issue/validate (assoc valid-issue :blocked-by #{1}))))))
+  (testing "bad-parts"
+    (is (= [:bad-parts] (map :kind (issue/validate (assoc valid-issue :parts #{0 2}))))))
+  (testing "self-part"
+    (is (= [:self-part] (map :kind (issue/validate (assoc valid-issue :parts #{1 2}))))))
   (testing "bad-related"
     (is (= [:bad-related] (map :kind (issue/validate (assoc valid-issue :related #{"bad"}))))))
   (testing "bad-details"
@@ -125,6 +138,10 @@
   (testing "blocked-by"
     (is (contains? (issue/coerce-field :blocked-by "1, x") :error))
     (is (= #{3 4} (:value (issue/coerce-field :blocked-by "3,4")))))
+  (testing "parts"
+    (is (contains? (issue/coerce-field :parts "1,x") :error))
+    (is (= #{3 4 5} (:value (issue/coerce-field :parts "3,4,5"))))
+    (is (= #{} (:value (issue/coerce-field :parts "")))))
   (testing "related"
     (is (contains? (issue/coerce-field :related "foo#1,bad") :error)))
   (testing "title"

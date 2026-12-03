@@ -28,7 +28,7 @@
 (def key-order
   "Order known keys render in. Anything else follows, sorted by name."
   [:id :title :status :type :priority :created :updated :tags :blocked-by
-   :related :details])
+   :parts :related :details])
 
 (def runtime-keys
   "Keys attached to an issue map in memory for bookkeeping; never written to
@@ -57,14 +57,14 @@
 (defn normalize
   "Coerce loosely-typed values from a freshly read issue map into their
   canonical types: `:status`/`:type`/`:priority` string values become
-  keywords, and `:tags`/`:blocked-by`/`:related` collections (or nil) become
+  keywords, and `:tags`/`:blocked-by`/`:parts`/`:related` collections (or nil) become
   sets. Absent keys are left absent; every other key is untouched."
   [m]
   (as-> m m
     (reduce (fn [acc k] (cond-> acc (contains? acc k) (update k as-keyword)))
             m [:status :type :priority])
     (reduce (fn [acc k] (cond-> acc (contains? acc k) (update k as-set)))
-            m [:tags :blocked-by :related])))
+            m [:tags :blocked-by :parts :related])))
 
 (defn today
   "Today's date as `YYYY-MM-DD`, from the system clock. The only impure
@@ -141,7 +141,7 @@
 
 (defn validate
   "Validate ISSUE and return a vector of problem maps
-  `{:kind :severity :msg :field}` (`:field` is omitted for `:self-block`).
+  `{:kind :severity :msg :field}` (`:field` is omitted for `:self-block` and `:self-part`).
   Never throws; returns `[]` when ISSUE is valid."
   [issue]
   (let [required [:id :title :status :type :priority :created :updated]
@@ -180,6 +180,13 @@
                     (coll? (:blocked-by issue))
                     (contains? (set (:blocked-by issue)) (:id issue)))
            {:kind :self-block :severity :error :msg "an issue cannot block itself"})
+         (when (and (contains? issue :parts) (not (valid-set? (:parts issue) pos-int?)))
+           {:kind :bad-parts :severity :error :field :parts
+            :msg "parts must be positive integers"})
+         (when (and (contains? issue :parts) (contains? issue :id)
+                    (coll? (:parts issue))
+                    (contains? (set (:parts issue)) (:id issue)))
+           {:kind :self-part :severity :error :msg "an issue cannot be its own part"})
          (when (and (contains? issue :related) (not (valid-set? (:related issue) ref-str?)))
            {:kind :bad-related :severity :error :field :related
             :msg "related must be project#id references"})
@@ -193,7 +200,8 @@
   "Build a full new issue map from minimal input. `:status` starts at
   `:inbox`; `:type` defaults to `:feature`, `:priority` to `:p2`, `:tags` to
   `#{}`. `:created` and `:updated` are both set to TODAY. `:blocked-by` and
-  `:related` start empty; there is no `:details` yet."
+  `:related` start empty; there is no `:details` yet and no `:parts`, which
+  appears only once an issue becomes an epic."
   [{:keys [id title type priority tags today]}]
   {:id id
    :title title
@@ -238,7 +246,7 @@
 (defn coerce-field
   "Parse CLI string input S for FIELD into `{:value v}` or `{:error msg}`.
   Never throws. Recognizes `:status`, `:type`, `:priority`, `:title`,
-  `:tags`, `:blocked-by`, and `:related`; any other field is an error."
+  `:tags`, `:blocked-by`, `:parts`, and `:related`; any other field is an error."
   [field s]
   (case field
     :status (coerce-enum statuses s)
@@ -250,6 +258,7 @@
                {:value t}))
     :tags {:value (set (csv-parts s))}
     :blocked-by (coerce-int-set s)
+    :parts (coerce-int-set s)
     :related (coerce-ref-set s)
     {:error "unknown field"}))
 
