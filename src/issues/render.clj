@@ -81,6 +81,10 @@
 (defmethod human :issue-list [{:keys [data]}]
   (issue-table (:issues data) (:all? data)))
 
+(defn- part-row
+  [{:keys [id status title]}]
+  (format "  #%-4s %-12s %s\n" id (kw-name status) title))
+
 (defmethod human :issue [{:keys [data]}]
   (let [issue data
         line (fn [label value] (format "%-11s %s\n" label value))]
@@ -97,6 +101,12 @@
          (line "updated" (:updated issue))
          (line "tags" (set-cell (:tags issue)))
          (line "blocked-by" (set-cell (:blocked-by issue)))
+         (when-let [{:keys [done total dropped]} (:progress issue)]
+           (str (line "parts" (str done "/" total " done"
+                                   (when (pos? dropped) (str ", " dropped " dropped"))))
+                (str/join (map part-row (:parts-detail issue)))))
+         (when-let [epics (seq (:epics issue))]
+           (str/join (map (fn [e] (line "part of" (str "#" (:id e) "  " (:title e)))) epics)))
          (line "related" (set-cell (:related issue)))
          (line "details" (or (:details issue) "-"))
          (line "file" (:file issue))

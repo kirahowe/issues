@@ -323,3 +323,65 @@
       (is (= :dropped (:status (:data (run tmp "reject" "3"))))))
     (testing "an unknown issue fails"
       (is (= 1 (:exit (run tmp "approve" "99")))))))
+
+(defn- epic-project!
+  "A fresh project at TMP with epic 1 over parts 2, 3 and 4."
+  [tmp]
+  (run tmp "init" "--id" "ep")
+  (doseq [t ["Epic" "One" "Two" "Three" "Loose"]] (run tmp "add" t))
+  (run tmp "set" "1" "parts" "2,3,4"))
+
+(deftest epic-show-and-list
+  (test-util/with-temp [tmp nil]
+    (epic-project! tmp)
+    (run tmp "start" "2")
+    (run tmp "done" "3")
+    (run tmp "drop" "4")
+    (testing "show lists parts with live status and progress"
+      (let [{:keys [data]} (run tmp "show" "1")]
+        (is (= [[2 :in-progress] [3 :done] [4 :dropped]]
+               (map (juxt :id :status) (:parts-detail data))))
+        (is (= {:done 1 :total 2 :open 1 :dropped 1} (:progress data)))
+        (is (= [] (:epics data))))
+      (is (str/includes? (render/emit (run tmp "show" "1") :human) "1/2 done")))
+    (testing "a part shows its epic; an ordinary issue shows neither"
+      (is (= [1] (map :id (:epics (:data (run tmp "show" "2"))))))
+      (is (str/includes? (render/emit (run tmp "show" "2") :human) "part of"))
+      (is (not (contains? (:data (run tmp "show" "5")) :progress))))
+    (testing "list --epic shows the open parts, composing with other filters"
+      (is (= [2] (map :id (:issues (:data (run tmp "list" "--epic" "1"))))))
+      (is (= [2 3 4] (map :id (:issues (:data (run tmp "list" "--epic" "1" "--closed"))))))
+      (is (= [3] (map :id (:issues (:data (run tmp "list" "--epic" "1" "--status" "done"))))))
+      (is (= 1 (:exit (run tmp "list" "--epic" "42")))))))
+
+(deftest epic-review-needs-finished-parts
+  (test-util/with-temp [tmp nil]
+    (epic-project! tmp)
+    (let [{:keys [exit data]} (run tmp "review" "1")]
+      (is (= 1 exit))
+      (is (str/includes? data "Parts still open"))
+      (is (str/includes? data "#2 inbox  One")))
+    (is (= 1 (:exit (run tmp "set" "1" "status" "review"))))
+    (is (= :review (:status (:data (run tmp "review" "1" "--force")))))
+    (doseq [n ["2" "3" "4"]] (run tmp "done" n))
+    (run tmp "set" "1" "status" "in-progress")
+    (let [details (str (fs/path (issues-dir tmp) "1-epic.md"))]
+      (run tmp "details" "1")
+      (spit details "# Epic\n\n## Acceptance criteria\n\n- [x] Done\n  - Receipt: ok\n"))
+    (is (= :review (:status (:data (run tmp "review" "1")))))))
+
+(deftest epic-doctor-and-renumber
+  (test-util/with-temp [tmp nil]
+    (epic-project! tmp)
+    (run tmp "set" "1" "parts" "2,3,4,99")
+    (run tmp "set" "2" "parts" "1,1")
+    (let [kinds (set (map :kind (:problems (:data (run tmp "doctor")))))]
+      (is (contains? kinds :dangling-part))
+      (is (contains? kinds :part-cycle)))
+    (run tmp "set" "1" "parts" "2,3,4")
+    (run tmp "set" "2" "parts" "")
+    (testing "renumber rewrites :parts, and adds none to issues without it"
+      (let [{:keys [data]} (run tmp "renumber" "3" "--to" "9")]
+        (is (= [1] (:rewritten data))))
+      (is (= #{2 9 4} (:parts (store/find-issue (issues-dir tmp) 1))))
+      (is (not (contains? (store/find-issue (issues-dir tmp) 5) :parts))))))

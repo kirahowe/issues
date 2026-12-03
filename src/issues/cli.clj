@@ -155,6 +155,7 @@
    :type {:ref "<type>"}
    :priority {:alias :p :ref "<pri>"}
    :tag {:ref "<tag>"}
+   :epic {:coerce :int :ref "<n>" :desc "Only the parts of epic <n>"}
    :closed {:coerce :boolean :desc "Include done and dropped"}})
 
 (def usage
@@ -168,14 +169,15 @@
     "  init [--id <id>]              Create .issues/ here"
     "  add <title...> [--type t] [-p p] [--tags a,b]"
     "                                File a request (status inbox)"
-    "  list [--status s] [--type t] [-p p] [--tag t] [--closed]"
+    "  list [--status s] [--type t] [-p p] [--tag t] [--epic n] [--closed]"
     "  show <id>                     Metadata plus details text"
     "  details <id>                  Create the details file if needed; print its path"
     "  edit <id>                     Open the details file in $EDITOR"
-    "  set <id> <field> <value>      status, type, priority, title, tags, blocked-by, related"
+    "  set <id> <field> <value>      status, type, priority, title, tags, blocked-by, parts,\n                                related (an issue with parts is an epic)"
     "  start | review | done | drop <id>"
     "                                review needs every acceptance criterion checked"
-    "                                with a receipt; --force skips that"
+    "                                with a receipt, and every part of an epic"
+    "                                finished; --force skips that"
     "  approve | changes | reject <id> [--note text]"
     "                                Kira's verdict, as in tui: done, back to ready"
     "                                (a note is required), or dropped"
@@ -244,14 +246,30 @@
                   :priority (coerce-opt opts :priority)
                   :tag (:tag opts)}
         {:keys [issues all?]} (scope-issues opts)
-        shown (cond->> (query/filter-issues issues criteria)
+        _ (when (and (:epic opts) all?) (fail "list: --epic works within one project"))
+        in-scope (if-let [n (:epic opts)]
+                   (let [index (query/index-issues issues)
+                         epic (some #(when (= n (:id %)) %) issues)]
+                     (when-not epic (fail (str "no issue " n " in this project")))
+                     (query/parts-of epic index))
+                   issues)
+        shown (cond->> (query/filter-issues in-scope criteria)
                 (not (or (:closed opts) (:status opts))) (filter query/open?))]
     (ok :issue-list {:issues (query/sort-issues shown) :all? all?})))
 
 (defn- cmd-show [{:keys [opts]}]
   (let [scope (resolve-scope opts)
-        found (live-issue scope (:id opts))]
-    (ok :issue (assoc found :details-text (store/read-details found)))))
+        issues (:issues (project/read-project scope))
+        found (or (some #(when (= (:id opts) (:id %)) %) issues)
+                  (fail (str "no issue " (:id opts) " in " (:id scope))))
+        index (query/index-issues issues)
+        brief #(select-keys % [:id :ref :status :title])]
+    (ok :issue (cond-> (assoc found
+                              :details-text (store/read-details found)
+                              :epics (mapv brief (query/epics-of found issues)))
+                 (query/epic? found)
+                 (assoc :parts-detail (mapv brief (query/parts-of found index))
+                        :progress (query/progress found index))))))
 
 (defn- cmd-details [{:keys [opts]}]
   (let [scope (resolve-scope opts)
@@ -284,18 +302,29 @@
 
 (defn- check-reviewable!
   "Fail unless issue N's acceptance criteria are all checked off, each with
-  a receipt, so Kira gets the evidence along with the claim. `--force`
-  skips the check."
+  a receipt, so Kira gets the evidence along with the claim, and, for an
+  epic, every part is finished. `--force` skips the check."
   [scope n opts]
   (when-not (:force opts)
-    (let [found (live-issue scope n)
-          gaps (criteria/gaps (store/read-details found))]
-      (when (seq gaps)
+    (let [issues (:issues (project/read-project scope))
+          found (or (some #(when (= n (:id %)) %) issues)
+                    (fail (str "no issue " n " in " (:id scope))))
+          gaps (criteria/gaps (store/read-details found))
+          open-parts (filter query/open? (query/parts-of found (query/index-issues issues)))]
+      (when (or (seq gaps) (seq open-parts))
         (fail (str (issue/ref-string (:id scope) n) " is not ready for review:\n"
                    (str/join (map #(str "  " % "\n") gaps))
-                   "Check off each criterion in "
-                   (or (store/details-path found) (str "its details (`issues details " n "`)"))
-                   "\nand add a nested `- Receipt:` line with the evidence, or pass --force."))))))
+                   (when (seq gaps)
+                     (str "Check off each criterion in "
+                          (or (store/details-path found)
+                              (str "its details (`issues details " n "`)"))
+                          "\nand add a nested `- Receipt:` line with the evidence.\n"))
+                   (when (seq open-parts)
+                     (str "Parts still open:\n"
+                          (str/join (map #(str "  #" (:id %) " " (name (:status %)) "  "
+                                               (:title %) "\n")
+                                         open-parts))))
+                   "Pass --force to skip this check."))))))
 
 (defn- cmd-set [{:keys [opts]}]
   (let [{:keys [id field value]} opts
@@ -527,9 +556,11 @@
     @(promise)))
 
 (defn- refers-to?
-  "True when ISSUE's blockers or related refs name issue N of PROJECT-ID."
+  "True when ISSUE's blockers, parts or related refs name issue N of
+  PROJECT-ID."
   [project-id n issue]
   (or (contains? (set (:blocked-by issue)) n)
+      (contains? (set (:parts issue)) n)
       (contains? (set (:related issue)) (issue/ref-string project-id n))))
 
 (defn- rewrite-refs
@@ -538,6 +569,8 @@
   (let [swap (fn [s old new] (if (contains? s old) (conj (disj s old) new) s))]
     (-> issue
         (update :blocked-by #(swap (set %) from to))
+        ;; Unlike :blocked-by, :parts only appears once set; don't add it.
+        (cond-> (contains? issue :parts) (update :parts #(swap (set %) from to)))
         (update :related #(swap (set %) (issue/ref-string project-id from)
                                 (issue/ref-string project-id to))))))
 
