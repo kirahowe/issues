@@ -415,8 +415,8 @@
         (is (= [5] (ids (last (groups))))))
       (testing "filters apply, and a filtered-out epic still lends its tag"
         (let [gs (groups "--status" "ready" "--tag" "evals")]
-          (is (= ["cli" "evals"] (map :tag gs)))
-          (is (= [2 3] (ids (second gs)))))
+          (is (= ["evals"] (map :tag gs)))
+          (is (= [2 3] (ids (first gs)))))
         (is (= ["cd"] (map :tag (groups "--status" "done")))))
       (testing "--closed includes the closed issues"
         (is (= ["cd" "cli" "evals" nil] (map :tag (groups "--closed")))))

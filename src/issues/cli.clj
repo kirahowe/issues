@@ -260,7 +260,9 @@
         shown (cond->> (query/filter-issues in-scope criteria)
                 (not (or (:closed opts) (:status opts))) (filter query/open?))]
     (if (:by-tag opts)
-      (ok :tag-groups {:groups (query/group-by-tag shown scope) :all? all?})
+      (ok :tag-groups {:groups (cond->> (query/group-by-tag shown scope)
+                                 (:tag opts) (filterv #(= (:tag opts) (:tag %))))
+                       :all? all?})
       (ok :issue-list {:issues (query/sort-issues shown) :all? all?}))))
 
 (defn- cmd-tags [{:keys [opts]}]
