@@ -93,3 +93,54 @@
 (deftest wrap
   (is (= ["aaa bbb" "ccc"] (tui/wrap "aaa bbb ccc" 10)))
   (is (= ["" "x"] (tui/wrap "\nx" 10))))
+
+(def tagged
+  (let [mk (fn [id project tags & {:as more}]
+             (merge {:ref (str project "#" id) :id id :project project :title (str "T" id)
+                     :status :review :type :feature :priority :p2 :updated "2026-10-01"
+                     :tags tags}
+                    more))]
+    [(mk 1 "a" #{"obs" "cd"} :priority :p1)
+     (mk 2 "a" #{})
+     (mk 3 "a" #{"obs"})
+     (mk 5 "a" #{})
+     (mk 4 "a" #{} :status :in-progress :tags #{"evals"} :parts #{2})]))
+
+(deftest grouped-reviews-flatten-under-the-first-group
+  (let [reviews (filter #(= :review (:status %)) tagged)
+        flat (tui/grouped-reviews reviews tagged)]
+    (testing "groups by tag name, untagged last, an issue once under its first group"
+      (is (= [["a#1" "cd"] ["a#2" "evals"] ["a#3" "obs"] ["a#5" nil]] (map (juxt :ref :group) flat))))
+    (testing "an epic that is not itself in review still lends its tag"
+      (is (= "evals" (:group (second flat)))))
+    (testing "without tags there are no groups to speak of"
+      (is (= [nil nil] (map :group (tui/grouped-reviews (take 2 issues) issues)))))))
+
+(deftest grouped-navigation-and-verdicts
+  (let [flat (tui/grouped-reviews (filter #(= :review (:status %)) tagged) tagged)
+        s (tui/init-state flat)]
+    (testing "j and k walk the issues in display order; headings are never selected"
+      (is (= ["a#1" "a#2" "a#3" "a#5"]
+             (map #(:ref (tui/selected (first (apply keys-> s (repeat % "j"))))) [0 1 2 3])))
+      (is (= "a#2" (:ref (tui/selected (first (keys-> s "j" "j" "k")))))))
+    (testing "a verdict acts on the issue under the cursor"
+      (is (= [:verdict (second flat) :approve ""] (second (keys-> s "j" "a" :enter)))))))
+
+(deftest grouped-rendering
+  (let [plain #(str/replace % #"\u001b\[[0-9;?]*[A-Za-z]" "")
+        flat (tui/grouped-reviews (filter #(= :review (:status %)) tagged) tagged)
+        s (tui/init-state flat)
+        lines (map plain (tui/render s 14 60))]
+    (is (= 14 (count lines)))
+    (testing "a heading row precedes each group"
+      (is (= ["cd" "evals" "obs" "(untagged)"]
+             (keep #(second (re-matches #" ([a-z(][a-z()]*)\s*" %)) lines))))
+    (testing "the cursor row is the selected issue, however many headings come before it"
+      (let [at-end (map plain (tui/render (first (keys-> s "j" "j" "j")) 6 60))]
+        (is (some #(str/includes? % "a#5") at-end))
+        (is (= 6 (count at-end)))))))
+
+(deftest no-headings-when-nothing-is-tagged
+  (let [flat (tui/grouped-reviews issues issues)
+        lines (map #(str/replace % #"\u001b\[[0-9;?]*[A-Za-z]" "") (tui/render (tui/init-state flat) 12 60))]
+    (is (not-any? #(str/includes? % "(untagged)") lines))))

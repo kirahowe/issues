@@ -146,19 +146,38 @@
       (= total receipted) (str receipted "/" total)
       :else (str receipted "/" total "!"))))
 
+(defn- list-rows
+  "The list view's rows for ISSUES: each issue as `{:i index}`, preceded by
+  a `{:heading tag}` row wherever its `:group` changes. No headings when no
+  issue has a group (the inbox is not grouped at all)."
+  [issues]
+  (let [grouped? (some :group issues)]
+    (vec (mapcat (fn [i prev x]
+                   (concat (when (and grouped? (or (zero? i) (not= (:group x) (:group prev))))
+                             [{:heading (:group x)}])
+                           [{:i i}]))
+                 (range)
+                 (cons nil issues)
+                 issues))))
+
 (defn- list-lines
   [{:keys [issues sel]} w h]
   (if (empty? issues)
     [(dim " Nothing awaiting review.")]
     (let [ref-w (apply max (map (comp count :ref) issues))
-          top (max 0 (min (- sel (quot h 2)) (- (count issues) h)))]
-      (for [[i x] (map-indexed vector issues)
-            :when (<= top i (+ top h -1))
-            :let [line (fit (str " " (fit (:ref x) ref-w) "  " (fit (pri x) 2) "  "
-                                 (fit (name (:type x)) 7) "  " (fit (criteria-cell x) 5) "  "
-                                 (:updated x) "  " (:title x))
-                            w)]]
-        (if (= i sel) (inverse line) line)))))
+          rows (list-rows issues)
+          sel-row (first (keep-indexed (fn [r row] (when (= sel (:i row)) r)) rows))
+          top (max 0 (min (- sel-row (quot h 2)) (- (count rows) h)))]
+      (for [[r row] (map-indexed vector rows)
+            :when (<= top r (+ top h -1))]
+        (if (contains? row :heading)
+          (bold (fit (str " " (or (:heading row) "(untagged)")) w))
+          (let [x (get issues (:i row))
+                line (fit (str " " (fit (:ref x) ref-w) "  " (fit (pri x) 2) "  "
+                               (fit (name (:type x)) 7) "  " (fit (criteria-cell x) 5) "  "
+                               (:updated x) "  " (:title x))
+                          w)]
+            (if (= sel (:i row)) (inverse line) line)))))))
 
 (defn detail-body
   "The scrollable lines of ISSUE's detail view at width W."
@@ -227,14 +246,30 @@
 
 ;;;; Effects
 
+(defn grouped-reviews
+  "REVIEWS (the issues in review, within SCOPE, every issue they could
+  inherit tags from) under their tag groups, as one flat vector with each
+  issue's group in `:group`. An issue in several groups appears once, under
+  the first by tag name: the cursor, scroll and verdicts all work on this
+  flat list, and the group headings are drawn between its rows."
+  [reviews scope]
+  (->> (query/group-by-tag reviews scope)
+       (mapcat (fn [{:keys [tag issues]}] (map #(assoc % :group tag) issues)))
+       (reduce (fn [{:keys [seen] :as acc} x]
+                 (if (contains? seen (:ref x))
+                   acc
+                   (-> acc (update :seen conj (:ref x)) (update :out conj x))))
+               {:seen #{} :out []})
+       :out))
+
 (defn load-reviews
   "The review inbox from LOAD-ISSUES (a no-arg fn returning every issue in
-  scope), by priority, each with its details text."
+  scope), grouped by tag (see `grouped-reviews`), each with its details
+  text."
   [load-issues]
-  (->> (load-issues)
-       (filter #(= :review (:status %)))
-       query/by-priority
-       (mapv #(assoc % :details-text (store/read-details %)))))
+  (let [all (load-issues)]
+    (->> (grouped-reviews (filter #(= :review (:status %)) all) all)
+         (mapv #(assoc % :details-text (store/read-details %))))))
 
 (defn apply-effect!
   "Carry out a `:verdict` EFFECT and return the flash message for it."
