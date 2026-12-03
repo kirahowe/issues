@@ -66,3 +66,25 @@
 (deftest inbox-by-priority
   (is (= [2 1] (map :id (query/inbox [(issue 1 :inbox :p2) (issue 2 :inbox :p0)
                                       (issue 3 :ready :p0)])))))
+
+(deftest epics
+  (let [mk (fn [id status & [parts]]
+             (cond-> {:id id :project "p" :title (str "t" id) :status status}
+               parts (assoc :parts parts)))
+        epic (mk 1 :in-progress #{5 4 3 2 9})
+        issues [epic (mk 2 :done) (mk 3 :ready) (mk 4 :dropped) (mk 5 :done)
+                (assoc (mk 6 :ready) :project "other" :parts #{2})]
+        index (query/index-issues issues)]
+    (testing "epic? needs a non-empty :parts"
+      (is (query/epic? epic))
+      (is (not (query/epic? (mk 2 :done))))
+      (is (not (query/epic? (mk 2 :done #{})))))
+    (testing "parts-of sorts by id and skips missing ids"
+      (is (= [2 3 4 5] (map :id (query/parts-of epic index)))))
+    (testing "epics-of stays inside the project"
+      (is (= [1] (map :id (query/epics-of (mk 2 :done) issues))))
+      (is (= [6] (map :id (query/epics-of (assoc (mk 2 :done) :project "other") issues)))))
+    (testing "progress leaves dropped and missing parts out of the total"
+      (is (= {:done 2 :total 3 :open 1 :dropped 1} (query/progress epic index))))
+    (testing "progress of an empty epic"
+      (is (= {:done 0 :total 0 :open 0 :dropped 0} (query/progress (mk 2 :done) index))))))

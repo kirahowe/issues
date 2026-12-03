@@ -102,3 +102,43 @@
     {:kira (with-status #{:review})
      :claude (with-status #{:inbox :ready})
      :blocked (with-status #{:blocked})}))
+
+;;;; Epics
+
+(defn epic?
+  "True when ISSUE lists any parts, which is all that makes it an epic."
+  [issue]
+  (boolean (seq (:parts issue))))
+
+(defn parts-of
+  "The part issues of EPIC that exist in INDEX (from `index-issues`),
+  looked up in EPIC's own project and sorted by id. A part with no issue is
+  a doctor finding, so it is left out here."
+  [epic index]
+  (->> (:parts epic)
+       (keep #(get index [(:project epic) %]))
+       (sort-by :id)
+       vec))
+
+(defn epics-of
+  "The issues in ISSUES, from ISSUE's own project, that list ISSUE as a
+  part."
+  [issue issues]
+  (->> issues
+       (filter #(and (= (:project issue) (:project %))
+                     (contains? (set (:parts %)) (:id issue))))
+       (sort-by :id)
+       vec))
+
+(defn progress
+  "How far EPIC's parts have got, as `{:done :total :open :dropped}`.
+  `:total` counts done plus open parts, so progress reads `done/total`: a
+  dropped part is no longer work to do, and a missing one is not a part."
+  [epic index]
+  (let [parts (parts-of epic index)
+        done (count (filter #(= :done (:status %)) parts))
+        open (count (filter open? parts))]
+    {:done done
+     :total (+ done open)
+     :open open
+     :dropped (count (filter #(= :dropped (:status %)) parts))}))
