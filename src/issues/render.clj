@@ -85,6 +85,22 @@
   [{:keys [id status title]}]
   (format "  #%-4s %-12s %s\n" id (kw-name status) title))
 
+(defn- open-count [counts]
+  (- (:total counts) (:done counts) (:dropped counts)))
+
+(defmethod human :tag-groups [{:keys [data]}]
+  (if (empty? (:groups data))
+    "no issues\n"
+    (str/join "\n"
+              (for [{:keys [tag issues counts]} (:groups data)]
+                (str (or tag "(untagged)") "  (" (open-count counts) " open, " (:total counts) " total)\n"
+                     (issue-table issues (:all? data)))))))
+
+(defmethod human :tags [{:keys [data]}]
+  (if (empty? (:tags data))
+    "no tags\n"
+    (table ["TAG" "OPEN" "TOTAL"] (map (juxt :tag :open :total) (:tags data)))))
+
 (defmethod human :issue [{:keys [data]}]
   (let [issue data
         line (fn [label value] (format "%-11s %s\n" label value))]

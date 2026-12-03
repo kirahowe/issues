@@ -385,3 +385,57 @@
         (is (= [1] (:rewritten data))))
       (is (= #{2 9 4} (:parts (store/find-issue (issues-dir tmp) 1))))
       (is (not (contains? (store/find-issue (issues-dir tmp) 5) :parts))))))
+
+(defn- streams-project
+  "Write issues into TMP's `.issues/` by hand (`:parts` is not set through
+  the CLI): an epic (#1, tagged evals, parts #{2 3}), a part tagged cli
+  (#2), a part with no tags of its own (#3), a done issue tagged cd (#4)
+  and an untagged one (#5)."
+  [tmp]
+  (doseq [[id title status tags parts]
+          [[1 "Evals" :in-progress #{"evals"} #{2 3}]
+           [2 "Runner" :ready #{"cli"} #{}]
+           [3 "Scorer" :ready #{} #{}]
+           [4 "Pipeline" :done #{"cd"} #{}]
+           [5 "Loose" :ready #{} #{}]]]
+    (spit (str (fs/path (issues-dir tmp) (str id "-issue.edn")))
+          (pr-str {:id id :title title :status status :type :feature :priority :p2
+                   :created "2026-11-01" :updated "2026-11-01" :tags tags
+                   :blocked-by #{} :related #{} :parts parts}))))
+
+(deftest list-by-tag
+  (test-util/with-temp [tmp nil]
+    (run tmp "init" "--id" "s")
+    (streams-project tmp)
+    (let [groups (fn [& args] (:groups (:data (apply run tmp "list" "--by-tag" args))))
+          ids (fn [g] (map :id (:issues g)))]
+      (testing "an epic's tag reaches its parts, and untagged comes last"
+        (is (= ["cli" "evals" nil] (map :tag (groups))))
+        (is (= [2 3 1] (ids (second (groups)))))
+        (is (= [5] (ids (last (groups))))))
+      (testing "filters apply, and a filtered-out epic still lends its tag"
+        (let [gs (groups "--status" "ready" "--tag" "evals")]
+          (is (= ["cli" "evals"] (map :tag gs)))
+          (is (= [2 3] (ids (second gs)))))
+        (is (= ["cd"] (map :tag (groups "--status" "done")))))
+      (testing "--closed includes the closed issues"
+        (is (= ["cd" "cli" "evals" nil] (map :tag (groups "--closed")))))
+      (testing "human output has a heading per group"
+        (let [out (render/emit (cli/run ["--dir" tmp "list" "--by-tag"]) :human)]
+          (is (str/includes? out "evals  (3 open, 3 total)"))
+          (is (str/includes? out "(untagged)")))))))
+
+(deftest list-tag-matches-inherited-tags
+  (test-util/with-temp [tmp nil]
+    (run tmp "init" "--id" "s")
+    (streams-project tmp)
+    (is (= [2 3 1] (map :id (:issues (:data (run tmp "list" "--tag" "evals"))))))))
+
+(deftest tags-command
+  (test-util/with-temp [tmp nil]
+    (run tmp "init" "--id" "s")
+    (streams-project tmp)
+    (is (= [{:tag "cli" :open 1 :total 1} {:tag "evals" :open 3 :total 3}]
+           (:tags (:data (run tmp "tags")))))
+    (is (= ["cd" "cli" "evals"] (map :tag (:tags (:data (run tmp "tags" "--closed"))))))
+    (is (str/includes? (render/emit (cli/run ["--dir" tmp "tags"]) :human) "evals"))))

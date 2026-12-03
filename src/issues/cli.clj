@@ -156,7 +156,8 @@
    :priority {:alias :p :ref "<pri>"}
    :tag {:ref "<tag>"}
    :epic {:coerce :int :ref "<n>" :desc "Only the parts of epic <n>"}
-   :closed {:coerce :boolean :desc "Include done and dropped"}})
+   :closed {:coerce :boolean :desc "Include done and dropped"}
+   :by-tag {:coerce :boolean :desc "One section per tag (an epic's tag reaches its parts)"}})
 
 (def usage
   (str/join
@@ -169,7 +170,9 @@
     "  init [--id <id>]              Create .issues/ here"
     "  add <title...> [--type t] [-p p] [--tags a,b]"
     "                                File a request (status inbox)"
-    "  list [--status s] [--type t] [-p p] [--tag t] [--epic n] [--closed]"
+    "  list [--status s] [--type t] [-p p] [--tag t] [--epic n]"
+    "       [--closed] [--by-tag]"
+    "  tags [--closed]               Each tag with its open issue count"
     "  show <id>                     Metadata plus details text"
     "  details <id>                  Create the details file if needed; print its path"
     "  edit <id>                     Open the details file in $EDITOR"
@@ -191,7 +194,7 @@
     "  doctor                        Report problems (exit 2 when any errors)"
     "  ui [--port n] [--no-open]     Serve a local board of every project at or below here"
     ""
-    "list, next, inbox and doctor accept --all to span every discovered project;"
+    "list, tags, next, inbox and doctor accept --all to span every discovered project;"
     "ui does too, and --local to show only the project at or above --dir."
     ""
     "With several working copies (jj workspaces, git worktrees), every command"
@@ -247,15 +250,23 @@
                   :tag (:tag opts)}
         {:keys [issues all?]} (scope-issues opts)
         _ (when (and (:epic opts) all?) (fail "list: --epic works within one project"))
+        scope (query/with-effective-tags issues)
         in-scope (if-let [n (:epic opts)]
-                   (let [index (query/index-issues issues)
-                         epic (some #(when (= n (:id %)) %) issues)]
+                   (let [index (query/index-issues scope)
+                         epic (some #(when (= n (:id %)) %) scope)]
                      (when-not epic (fail (str "no issue " n " in this project")))
                      (query/parts-of epic index))
-                   issues)
+                   scope)
         shown (cond->> (query/filter-issues in-scope criteria)
                 (not (or (:closed opts) (:status opts))) (filter query/open?))]
-    (ok :issue-list {:issues (query/sort-issues shown) :all? all?})))
+    (if (:by-tag opts)
+      (ok :tag-groups {:groups (query/group-by-tag shown scope) :all? all?})
+      (ok :issue-list {:issues (query/sort-issues shown) :all? all?}))))
+
+(defn- cmd-tags [{:keys [opts]}]
+  (let [{:keys [issues]} (scope-issues opts)
+        tags (query/tag-counts issues)]
+    (ok :tags {:tags (if (:closed opts) tags (filterv (comp pos? :open) tags))})))
 
 (defn- cmd-show [{:keys [opts]}]
   (let [scope (resolve-scope opts)
@@ -689,6 +700,7 @@
    {:cmds ["init"] :fn cmd-init :spec {:id {:ref "<id>"}}}
    {:cmds ["add"] :fn cmd-add}
    {:cmds ["list"] :fn cmd-list :spec list-spec}
+   {:cmds ["tags"] :fn cmd-tags :spec {:closed {:coerce :boolean :desc "Include tags with no open issues"}}}
    (merge {:cmds ["show"] :fn cmd-show} id-arg)
    (merge {:cmds ["details"] :fn cmd-details :spec write-spec} id-arg)
    (merge {:cmds ["edit"] :fn cmd-edit :spec write-spec} id-arg)
