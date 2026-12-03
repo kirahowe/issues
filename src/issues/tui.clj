@@ -18,9 +18,13 @@
 ;;;; State
 
 (defn init-state
-  "The starting state over ISSUES (already in review order)."
-  [issues]
-  {:issues (vec issues) :sel 0 :view :list :scroll 0 :prompt nil :flash nil})
+  "The starting state over ISSUES (already in review order). SCOPE is every
+  issue in the project(s), not just those in review, so epics and parts
+  that are not themselves awaiting review can still be shown."
+  ([issues] (init-state issues issues))
+  ([issues scope]
+   {:issues (vec issues) :scope (vec scope) :sel 0 :view :list :scroll 0
+    :prompt nil :flash nil}))
 
 (defn selected
   "The issue under the cursor, or nil when the inbox is empty."
@@ -31,13 +35,15 @@
   "STATE showing a fresh ISSUES list, keeping the cursor on the same issue
   when it is still there. When it has gone (just reviewed, say), the cursor
   stays at the same position, so the detail view moves on to the next
-  issue; an empty list falls back to the list view."
-  [state issues]
+  issue; an empty list falls back to the list view. SCOPE, when given,
+  replaces the state's scope (see `init-state`)."
+  [state issues & [scope]]
   (let [issues (vec issues)
         ref (:ref (selected state))
         same (first (keep-indexed (fn [i x] (when (= ref (:ref x)) i)) issues))
         sel (or same (max 0 (min (:sel state) (dec (count issues)))))]
     (cond-> (assoc state :issues issues :sel sel)
+      scope (assoc :scope (vec scope))
       (not same) (assoc :scroll 0)
       (empty? issues) (assoc :view :list))))
 
@@ -122,6 +128,11 @@
       (str (subs s 0 (max 0 (dec w))) (when (pos? w) "…"))
       (str s (apply str (repeat (- w (count s)) " "))))))
 
+(defn- fit-line
+  "S cut with an ellipsis to at most W characters, not padded."
+  [s w]
+  (str/trimr (fit s w)))
+
 (defn wrap
   "TEXT broken into lines of at most W characters, at spaces where it can."
   [text w]
@@ -146,6 +157,13 @@
       (= total receipted) (str receipted "/" total)
       :else (str receipted "/" total "!"))))
 
+(defn progress-cell
+  "EPIC's progress as `done/total`, resolved through INDEX (from
+  `query/index-issues`)."
+  [epic index]
+  (let [{:keys [done total]} (query/progress epic index)]
+    (str done "/" total)))
+
 (defn- list-rows
   "The list view's rows for ISSUES: each issue as `{:i index}`, preceded by
   a `{:heading tag}` row wherever its `:group` changes. No headings when no
@@ -161,10 +179,11 @@
                  issues))))
 
 (defn- list-lines
-  [{:keys [issues sel]} w h]
+  [{:keys [issues sel scope]} w h]
   (if (empty? issues)
     [(dim " Nothing awaiting review.")]
     (let [ref-w (apply max (map (comp count :ref) issues))
+          index (query/index-issues (or scope issues))
           rows (list-rows issues)
           sel-row (first (keep-indexed (fn [r row] (when (= sel (:i row)) r)) rows))
           top (max 0 (min (- sel-row (quot h 2)) (- (count rows) h)))]
@@ -175,30 +194,46 @@
           (let [x (get issues (:i row))
                 line (fit (str " " (fit (:ref x) ref-w) "  " (fit (pri x) 2) "  "
                                (fit (name (:type x)) 7) "  " (fit (criteria-cell x) 5) "  "
-                               (:updated x) "  " (:title x))
+                               (:updated x) "  "
+                               (when (query/epic? x) (str "[" (progress-cell x index) "] "))
+                               (:title x))
                           w)]
             (if (= sel (:i row)) (inverse line) line)))))))
 
 (defn detail-body
-  "The scrollable lines of ISSUE's detail view at width W."
-  [x w]
-  (let [meta (fn [label v] (str " " (fit label 10) " " v))
-        set-str (fn [s] (if (seq s) (str/join ", " (sort-by str s)) "-"))]
-    (concat
-     (map #(str " " %) (wrap (:title x) (- w 2)))
-     [""
-      (meta "status" (str (name (:status x))
-                          (when-let [w (:workspace x)] (str "  in workspace " w))
-                          (when (:conflict x) "  (copies disagree)")))
-      (meta "type" (str (name (:type x)) "  " (pri x)))
-      (meta "updated" (:updated x))
-      (meta "criteria" (str (criteria-cell x) "  receipted"))
-      (meta "tags" (set-str (:tags x)))
-      (meta "related" (set-str (:related x)))
-      ""]
-     (if-let [text (:details-text x)]
-       (map #(str " " %) (wrap text (- w 2)))
-       [(dim " (no details file)")]))))
+  "The scrollable lines of ISSUE's detail view at width W. SCOPE is every
+  issue in the project(s); it resolves an epic's parts, the epics a part
+  belongs to, and inherited tags."
+  ([x w] (detail-body x w [x]))
+  ([x w scope]
+   (let [meta (fn [label v] (str " " (fit label 10) " " v))
+         set-str (fn [s] (if (seq s) (str/join ", " (sort-by str s)) "-"))
+         index (query/index-issues scope)
+         parts (query/parts-of x index)
+         epics (query/epics-of x scope)]
+     (concat
+      (map #(str " " %) (wrap (:title x) (- w 2)))
+      [""
+       (meta "status" (str (name (:status x))
+                           (when-let [w (:workspace x)] (str "  in workspace " w))
+                           (when (:conflict x) "  (copies disagree)")))
+       (meta "type" (str (name (:type x)) "  " (pri x)))
+       (meta "updated" (:updated x))
+       (meta "criteria" (str (criteria-cell x) "  receipted"))
+       (meta "tags" (set-str (query/effective-tags x scope)))
+       (meta "related" (set-str (:related x)))]
+      (for [e epics] (meta "part of" (fit-line (str "#" (:id e) " " (:title e)) (- w 13))))
+      (when (query/epic? x)
+        (concat [(meta "progress" (str (progress-cell x index) " done"
+                                       (let [d (:dropped (query/progress x index))]
+                                         (when (pos? d) (str ", " d " dropped")))))]
+                (for [p parts]
+                  (meta "" (fit-line (str "#" (:id p) "  " (name (:status p)) "  " (:title p))
+                                     (- w 13))))))
+      [""]
+      (if-let [text (:details-text x)]
+        (map #(str " " %) (wrap text (- w 2)))
+        [(dim " (no details file)")])))))
 
 (defn- help-line
   [{:keys [view issues]}]
@@ -231,7 +266,7 @@
                  (str " " (:ref x) "  ·  " (inc (:sel state)) " of " n)
                  (str " Review inbox  ·  " n " awaiting review"))
         body (if (and x (= :detail (:view state)))
-               (let [lines (vec (detail-body x cols))
+               (let [lines (vec (detail-body x cols (:scope state)))
                      top (min (:scroll state) (max 0 (- (count lines) body-h)))]
                  (subvec lines top (min (count lines) (+ top body-h))))
                (list-lines state cols body-h))
@@ -262,14 +297,16 @@
                {:seen #{} :out []})
        :out))
 
-(defn load-reviews
+(defn load-inbox
   "The review inbox from LOAD-ISSUES (a no-arg fn returning every issue in
-  scope), grouped by tag (see `grouped-reviews`), each with its details
-  text."
+  scope) as `{:reviews :scope}`: the issues in review, grouped by tag (see
+  `grouped-reviews`) with their details text, and every issue loaded, so
+  the views can resolve epics and parts that are not in review."
   [load-issues]
   (let [all (load-issues)]
-    (->> (grouped-reviews (filter #(= :review (:status %)) all) all)
-         (mapv #(assoc % :details-text (store/read-details %))))))
+    {:reviews (->> (grouped-reviews (filter #(= :review (:status %)) all) all)
+                   (mapv #(assoc % :details-text (store/read-details %))))
+     :scope all}))
 
 (defn apply-effect!
   "Carry out a `:verdict` EFFECT and return the flash message for it."
@@ -342,12 +379,14 @@
     (.addShutdownHook (Runtime/getRuntime) restore)
     (enter-screen!)
     (try
-      (loop [state (init-state (load-reviews load-issues))
+      (loop [state (let [{:keys [reviews scope]} (load-inbox load-issues)]
+                     (init-state reviews scope))
              given []]
         (draw! state)
         (let [key (read-key reader)
               [state effect] (if (= :eof key) [state [:quit]] (step state key))
-              reload #(with-issues % (load-reviews load-issues))]
+              reload #(let [{:keys [reviews scope]} (load-inbox load-issues)]
+                        (with-issues % reviews scope))]
           (case (first effect)
             :quit given
             :reload (recur (assoc (reload state) :flash "reloaded") given)

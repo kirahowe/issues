@@ -144,3 +144,43 @@
   (let [flat (tui/grouped-reviews issues issues)
         lines (map #(str/replace % #"\u001b\[[0-9;?]*[A-Za-z]" "") (tui/render (tui/init-state flat) 12 60))]
     (is (not-any? #(str/includes? % "(untagged)") lines))))
+
+(def epic-scope
+  (let [mk (fn [id status & {:as more}]
+             (merge {:ref (str "a#" id) :id id :project "a" :title (str "T" id)
+                     :status status :type :feature :priority :p2 :updated "2026-10-01"
+                     :tags #{}}
+                    more))]
+    [(mk 1 :in-progress :title "Stream" :tags #{"evals"} :parts #{2 3 4 9})
+     (mk 2 :review)
+     (mk 3 :done)
+     (mk 4 :dropped)
+     (mk 5 :review :parts #{2 3})]))
+
+(deftest epics-in-the-inbox
+  (let [plain #(str/replace % #"\u001b\[[0-9;?]*[A-Za-z]" "")
+        [epic part done] epic-scope
+        review-epic (last epic-scope)
+        lines (fn [x] (map plain (tui/detail-body x 60 epic-scope)))]
+    (testing "an epic shows progress, dropped count and its parts with live status"
+      (let [ls (lines epic)]
+        (is (some #(str/includes? % "progress   1/2 done, 1 dropped") ls))
+        (is (some #(str/includes? % "#2  review  T2") ls))
+        (is (some #(str/includes? % "#3  done  T3") ls))
+        (is (not-any? #(str/includes? % "#9") ls))))
+    (testing "a part names its epic and inherits its tags"
+      (let [ls (lines part)]
+        (is (some #(str/includes? % "part of    #1 Stream") ls))
+        (is (some #(str/includes? % "tags       evals") ls))))
+    (testing "an issue in no epic has neither line"
+      (is (not-any? #(str/includes? % "part of") (lines (nth epic-scope 4)))))
+    (testing "the list row carries the progress marker, resolved through the scope"
+      (let [s (tui/init-state [review-epic part] epic-scope)
+            ls (map plain (tui/render s 12 70))]
+        (is (some #(str/includes? % "[1/2] T5") ls))
+        (is (not-any? #(str/includes? % "[") (map plain (tui/render start 12 60))))))
+    (testing "the detail view renders through the state's scope"
+      (let [s (first (keys-> (tui/init-state [part] epic-scope) :enter))]
+        (is (some #(str/includes? % "part of") (map plain (tui/render s 20 60))))))
+    (testing "with-issues swaps the scope too"
+      (is (= 1 (count (:scope (tui/with-issues start issues [(first issues)]))))))))
