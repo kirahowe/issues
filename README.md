@@ -88,6 +88,7 @@ cosmetic. Cross-project references look like `secrets#12`.
  :updated "2026-09-01"
  :tags #{"crypto"}
  :blocked-by #{}         ; ids in this project
+ :parts #{}              ; ids in this project; any parts make this an epic (key absent until set)
  :related #{}            ; "project#id" strings
  :details "12-add-age-backend.md"}
 ```
@@ -100,6 +101,20 @@ least one nested `- Receipt:` line, the evidence for the claim (a command
 and its result, a commit, a test). `issues review` lists what's missing,
 and `--force` skips the check. Issue edits ride along with the code in
 the same commits, so an issue's history is the repo's history.
+
+**Epics.** An issue with a non-empty `:parts` set is an epic: there is no
+separate type or status. Parts are ids of issues in the same project, and the
+list lives on the epic, so one file holds it. Set it with
+`issues set 12 parts 3,4,5` (this replaces the list; `''` clears it).
+`issues show 12` lists the parts with their live status and a line like
+`parts       6/15 done`; dropped parts are left out of the total. On a part,
+`show` names its epics. `show --json` adds `parts-detail`, `progress` and
+`epics`. `issues list --epic 12` lists only the open parts of epic 12, and
+takes `--closed` or `--status` like any list. `issues review 12` refuses
+while any part is open, and `--force` skips that, as it does for criteria.
+`doctor` reports a part id with no issue (`dangling-part`) and epics that
+contain each other (`part-cycle`) as errors, and warns when an epic is in
+review or done with a part still open (`epic-open-parts`).
 
 `.issues/README.md` is generated (first line is a marker) so GitHub renders an
 index; the tool never overwrites a README it did not write.

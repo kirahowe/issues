@@ -169,6 +169,23 @@ files with your work.
 - `quiet-workspace` warns that an issue's state has sat for a week in a
   workspace that has not landed.
 
+## Epics
+
+An issue with a non-empty `parts` set is an epic; parts are ids of issues in
+the same project. The list lives on the epic, and only the user or triage
+adds a part. `issues set 12 parts 3,4,5` replaces the list (`''` clears it).
+A single bare number fails the same way as for `blocked-by`, below.
+
+- `issues show 12` lists the parts with live status and `done/total`
+  progress; on a part it shows `part of` the epic. JSON adds
+  `parts-detail`, `progress` and `epics`.
+- `issues list --epic 12` lists the epic's open parts; add `--closed` or
+  `--status` to see finished ones.
+- `issues review 12` refuses while any part is open, and lists them.
+  `--force` skips it.
+- `doctor` errors on `dangling-part` and `part-cycle`, and warns on
+  `epic-open-parts` (an epic in review or done with an open part).
+
 ## Dependencies and data integrity
 
 - `issues block 12 --on 7` adds a same-project dependency and sets status to
