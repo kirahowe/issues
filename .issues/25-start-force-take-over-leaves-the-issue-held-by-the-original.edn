@@ -1,0 +1,11 @@
+{:id 25
+ :title "start --force take-over leaves the issue held by the original workspace"
+ :status :inbox
+ :type :bug
+ :priority :p2
+ :created "2026-12-09"
+ :updated "2026-12-09"
+ :tags #{"workspaces"}
+ :blocked-by #{}
+ :related #{}
+ :details "25-start-force-take-over-leaves-the-issue-held-by-the-original.md"}

@@ -1,0 +1,11 @@
+{:id 28
+ :title "JSON and EDN output carry internal trunk-text and effective-tags keys"
+ :status :inbox
+ :type :bug
+ :priority :p3
+ :created "2026-12-09"
+ :updated "2026-12-09"
+ :tags #{"cli"}
+ :blocked-by #{}
+ :related #{}
+ :details "28-json-and-edn-output-carry-internal-trunk-text-and-effective.md"}

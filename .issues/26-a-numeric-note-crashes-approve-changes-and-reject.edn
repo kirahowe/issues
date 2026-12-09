@@ -1,0 +1,11 @@
+{:id 26
+ :title "A numeric --note crashes approve, changes and reject"
+ :status :inbox
+ :type :bug
+ :priority :p2
+ :created "2026-12-09"
+ :updated "2026-12-09"
+ :tags #{"cli"}
+ :blocked-by #{}
+ :related #{}
+ :details "26-a-numeric-note-crashes-approve-changes-and-reject.md"}

@@ -1,0 +1,11 @@
+{:id 27
+ :title "The review TUI writes verdicts past workspace conflicts and with stale trunk text"
+ :status :inbox
+ :type :bug
+ :priority :p2
+ :created "2026-12-09"
+ :updated "2026-12-09"
+ :tags #{"tui" "workspaces"}
+ :blocked-by #{}
+ :related #{}
+ :details "27-the-review-tui-writes-verdicts-past-workspace-conflicts-and.md"}

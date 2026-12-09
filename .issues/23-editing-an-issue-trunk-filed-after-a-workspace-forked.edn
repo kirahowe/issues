@@ -1,0 +1,11 @@
+{:id 23
+ :title "Editing an issue trunk filed after a workspace forked reports a false id collision"
+ :status :inbox
+ :type :bug
+ :priority :p1
+ :created "2026-12-09"
+ :updated "2026-12-09"
+ :tags #{"workspaces"}
+ :blocked-by #{}
+ :related #{}
+ :details "23-editing-an-issue-trunk-filed-after-a-workspace-forked.md"}

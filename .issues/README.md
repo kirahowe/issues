@@ -10,11 +10,17 @@
 | [1](1-one-off-migration-script-for-the-secrets-and-clj-llm-issues.edn) | One-off migration script for the secrets and clj-llm .issues dirs | chore | P1 |
 | [5](5-wire-the-issues-skill-into-the-configs-repo-and-a.edn) | Wire the issues skill into the configs repo and a SessionStart hook | chore | P1 |
 | [15](15-let-agents-close-issues-without-waiting-on-kira-s-review.md) | Let agents close issues without waiting on Kira's review | feature | P1 |
+| [23](23-editing-an-issue-trunk-filed-after-a-workspace-forked.md) | Editing an issue trunk filed after a workspace forked reports a false id collision | bug | P1 |
+| [24](24-a-squash-merged-worktree-keeps-holding-its-issues.md) | A squash-merged worktree keeps holding its issues | bug | P1 |
 | [6](6-embedding-or-llm-backed-duplicate-and-bug-cluster-analyzers.edn) | Embedding or LLM-backed duplicate and bug-cluster analyzers via clj-llm | idea | P2 |
 | [22](22-doctor-flags-an-id-collision-for-one-issue-filed-on-a.md) | doctor flags an id collision for one issue filed on a shared branch above trunk | bug | P2 |
+| [25](25-start-force-take-over-leaves-the-issue-held-by-the-original.md) | start --force take-over leaves the issue held by the original workspace | bug | P2 |
+| [26](26-a-numeric-note-crashes-approve-changes-and-reject.md) | A numeric --note crashes approve, changes and reject | bug | P2 |
+| [27](27-the-review-tui-writes-verdicts-past-workspace-conflicts-and.md) | The review TUI writes verdicts past workspace conflicts and with stale trunk text | bug | P2 |
 | [3](3-rename-command-to-refresh-an-issue-s-slug-after-a-title.edn) | rename command to refresh an issue's slug after a title change | feature | P3 |
 | [4](4-mtime-based-snapshot-cache-for-large-project-sets.edn) | mtime-based snapshot cache for large project sets | feature | P3 |
 | [20](20-store-a-project-s-issues-in-a-database.md) | Store a project's issues in a database | idea | P3 |
+| [28](28-json-and-edn-output-carry-internal-trunk-text-and-effective.md) | JSON and EDN output carry internal trunk-text and effective-tags keys | bug | P3 |
 
 ### Ready
 
