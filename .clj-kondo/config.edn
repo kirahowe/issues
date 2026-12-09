@@ -1,0 +1,4 @@
+{:lint-as {issues.test-util/with-temp clojure.core/let}
+ :linters {:line-length {:exclude-pattern "^;; \\|"
+                         :exclude-urls true
+                         :max-line-length 100}}}

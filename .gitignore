@@ -3,3 +3,8 @@
 .lsp/.cache/
 target/
 .nrepl-port
+
+# The global gitignore drops .clj-kondo; keep this project's config.
+!.clj-kondo/
+.clj-kondo/*
+!.clj-kondo/config.edn
