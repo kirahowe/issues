@@ -162,7 +162,7 @@ files with your work.
 - `issues prime` names the copy you are in and what is in progress where.
 - `doctor` reports `workspace-conflict` when two copies changed one issue
   differently. Edits to it are refused until the copies agree; bring your
-  copy in line rather than forcing.
+  copy in line rather than passing `--here`, which writes your copy anyway.
 - `doctor` reports `id-collision` when two copies filed different issues
   under one id. Run `issues renumber <id>` in the copy whose issue is not
   on trunk yet. It picks a free id, renames the files, and moves

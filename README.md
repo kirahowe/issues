@@ -154,7 +154,7 @@ Writes follow the same rule: a command that changes an issue writes the
 copy holding its live state. Approving from the root an issue in review in
 `p2` writes `p2`'s file and details log, so the verdict lands with the
 work. When two copies changed one issue differently, `doctor` reports it
-and edits are refused until `--force`, which writes the copy you're in.
+and edits are refused until `--here`, which writes the copy you're in.
 `doctor` also warns about an issue whose state has sat for a week in a
 workspace that hasn't landed.
 

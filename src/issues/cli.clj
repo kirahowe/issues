@@ -97,13 +97,13 @@
   "Issue N, ready to be written in the copy holding its live state: another
   workspace's when that copy changed it, else this one, brought up to date
   with trunk first. Refuses an issue that copies changed differently,
-  unless `--force`, which writes this copy."
+  unless `--here`, which writes this copy."
   [scope n opts]
   (let [issue (live-issue scope n)]
-    (when (and (:conflict issue) (not (:force opts)))
+    (when (and (:conflict issue) (not (:here opts)))
       (fail (str (:ref issue) " was changed differently in "
                  (str/join " and " (:changed-in issue))
-                 "; bring one copy in line with the other, or pass --force to write this one")))
+                 "; bring one copy in line with the other, or pass --here to write this one")))
     (store/materialize! issue)))
 
 (defn- mutate!
@@ -199,7 +199,8 @@
     ""
     "With several working copies (jj workspaces, git worktrees), every command"
     "sees each issue's live state: trunk's, or the copy that changed it. Edits"
-    "go to that copy; start refuses an issue another copy holds."
+    "go to that copy; start refuses an issue another copy holds. When copies"
+    "changed an issue differently, edits are refused; --here writes this copy."
     ""
     "Control-plane commands (crawl the configured roots):"
     "  projects                      Discovered projects, candidates and shadowed copies"
@@ -683,16 +684,17 @@
 (def ^:private id-arg
   {:args->opts [:id] :coerce {:id :int} :require [:id]})
 
-(def ^:private force-spec
-  {:force {:coerce :boolean
-           :desc "Skip the receipt check, or write an issue working copies disagree on"}})
-
 (def ^:private write-spec
-  {:force {:coerce :boolean :desc "Write an issue working copies disagree on"}})
+  {:here {:coerce :boolean :desc "Write this copy of an issue working copies disagree on"}})
+
+(def ^:private force-spec
+  (merge write-spec {:force {:coerce :boolean :desc "Skip the receipt and parts check"}}))
 
 (def ^:private start-spec
-  {:force {:coerce :boolean
-           :desc "Start an issue already in progress, or take one over from another workspace"}})
+  (merge write-spec
+         {:force {:coerce :boolean
+                  :desc (str "Start an issue already in progress, "
+                             "or take one over from another workspace")}}))
 
 (def ^:private note-spec
   {:note {:ref "<text>" :desc "A line for the details log"}})

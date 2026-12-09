@@ -49,7 +49,11 @@
       (let [{:keys [exit data]} (run main "done" "1")]
         (is (= 1 exit))
         (is (str/includes? data "changed differently")))
-      (is (= 0 (:exit (run main "done" "1" "--force"))))
+      (is (= 1 (:exit (run main "done" "1" "--force"))) "--force is not the override for this")
+      (testing "review needs --here for the conflict, apart from --force for receipts"
+        (is (= 1 (:exit (run main "review" "1" "--force"))))
+        (is (= 1 (:exit (run main "review" "1" "--here")))))
+      (is (= 0 (:exit (run main "done" "1" "--here"))))
       (is (= :done (:status (on-disk main 1))))
       (is (= :review (:status (on-disk w 1)))))))
 

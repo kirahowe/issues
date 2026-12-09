@@ -371,7 +371,7 @@
     :workspace-conflict
     {:kind :workspace-conflict :severity :warning :id id :copies changed-in
      :msg (str "issue " id " was changed differently in " (str/join " and " changed-in)
-               "; edits to it are refused until one copy is brought in line (or pass --force)")}
+               "; edits to it are refused until one copy is brought in line (or pass --here)")}
     :id-collision
     {:kind :id-collision :severity :error :id id :copies changed-in
      :msg (str project-id "#" id " names different issues in "
