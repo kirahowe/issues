@@ -68,7 +68,12 @@
         (is (= :feature (:type data)))
         (is (= :p2 (:priority data))))
       (is (= 1 (:exit (run tmp "add"))))
-      (is (= 1 (:exit (run tmp "add" "x" "--type" "wat")))))))
+      (is (= 1 (:exit (run tmp "add" "x" "--type" "wat")))))
+    (testing "a numeric value after the title stays text"
+      (let [{:keys [exit data]} (run tmp "add" "x" "-p" "2")]
+        (is (= 1 exit))
+        (is (str/starts-with? data "--priority: must be one of")))
+      (is (= #{"2026"} (:tags (:data (run tmp "add" "y" "--tags" "2026"))))))))
 
 (deftest list-filters
   (test-util/with-temp [tmp "canonical"]
@@ -113,6 +118,15 @@
     (is (= "Renamed" (:title (:data (run tmp "set" "1" "title" "Renamed")))))
     (is (fs/exists? (str (fs/path (issues-dir tmp) "1-first-issue.edn"))))
     (is (= #{"x"} (:tags (:data (run tmp "set" "1" "tags" "x")))))))
+
+(deftest set-keeps-a-numeric-value-as-text
+  (test-util/with-temp [tmp "canonical"]
+    (is (= #{"2026"} (:tags (:data (run tmp "set" "1" "tags" "2026")))))
+    (is (= #{2} (:blocked-by (:data (run tmp "set" "1" "blocked-by" "2")))))
+    (testing "a bare id in related means this project"
+      (is (= #{"canon#2"} (:related (:data (run tmp "set" "1" "related" "2")))))
+      (is (= #{"canon#2" "other#3"}
+             (:related (:data (run tmp "set" "1" "related" "2, other#3"))))))))
 
 (deftest status-sugar
   (test-util/with-temp [tmp "canonical"]

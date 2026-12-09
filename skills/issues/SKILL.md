@@ -206,9 +206,8 @@ A single bare number fails the same way as for `blocked-by`, below.
   comma-separated input; `''` clears it. Read and merge existing values when
   adding entries. Prefer `block`/`unblock` for dependency changes:
   `set blocked-by` does not update status or verify referenced issues exist.
-  A single numeric `set` value can also be auto-coerced and fail in this
-  version; use `block --on` to add a single dependency.
-- Cross-project links use `issues set 12 related 'other-project#3'`. They
+- `issues set 12 related 6` links this project's #6, stored as `project#6`.
+  Cross-project links use `issues set 12 related 'other-project#3'`. They
   are informational, one-way links, not cross-project blockers. If work
   depends on another project, record that reason in details and explicitly
   set status to blocked until resolved.

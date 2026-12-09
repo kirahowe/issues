@@ -146,15 +146,15 @@
    :help {:alias :h :coerce :boolean :desc "Show help"}})
 
 (def add-spec
-  {:type {:ref "<type>" :desc "feature (default), bug, chore, idea"}
-   :priority {:alias :p :ref "<pri>" :desc "p0..p3 (default p2)"}
-   :tags {:ref "<a,b>" :desc "Comma-separated tags"}})
+  {:type {:coerce :string :ref "<type>" :desc "feature (default), bug, chore, idea"}
+   :priority {:alias :p :coerce :string :ref "<pri>" :desc "p0..p3 (default p2)"}
+   :tags {:coerce :string :ref "<a,b>" :desc "Comma-separated tags"}})
 
 (def list-spec
-  {:status {:ref "<status>"}
-   :type {:ref "<type>"}
-   :priority {:alias :p :ref "<pri>"}
-   :tag {:ref "<tag>"}
+  {:status {:coerce :string :ref "<status>"}
+   :type {:coerce :string :ref "<type>"}
+   :priority {:alias :p :coerce :string :ref "<pri>"}
+   :tag {:coerce :string :ref "<tag>"}
    :epic {:coerce :int :ref "<n>" :desc "Only the parts of epic <n>"}
    :closed {:coerce :boolean :desc "Include done and dropped"}
    :by-tag {:coerce :boolean :desc "One section per tag (an epic's tag reaches its parts)"}})
@@ -340,10 +340,20 @@
                                          open-parts))))
                    "Pass --force to skip this check."))))))
 
+(defn- qualify-refs
+  "Rewrite each bare id in the comma-separated VALUE as a reference into
+  PROJECT, so `related 6` links this project's #6."
+  [project value]
+  (->> (str/split value #",")
+       (map #(let [part (str/trim %)]
+               (if (re-matches #"\d+" part) (issue/ref-string project part) part)))
+       (str/join ",")))
+
 (defn- cmd-set [{:keys [opts]}]
   (let [{:keys [id field value]} opts
-        scope (resolve-scope opts)]
-    (when (nil? value) (fail "set: usage is `issues set <id> <field> <value>`"))
+        scope (resolve-scope opts)
+        _ (when (nil? value) (fail "set: usage is `issues set <id> <field> <value>`"))
+        value (cond->> value (= :related field) (qualify-refs (:id scope)))]
     (when (and (= :status field) (= :review (:value (issue/coerce-field field value))))
       (check-reviewable! scope id opts))
     (set-field! scope id field value opts)))
@@ -709,7 +719,7 @@
    (merge {:cmds ["details"] :fn cmd-details :spec write-spec} id-arg)
    (merge {:cmds ["edit"] :fn cmd-edit :spec write-spec} id-arg)
    {:cmds ["set"] :fn cmd-set :args->opts [:id :field :value] :spec force-spec
-    :coerce {:id :int :field :keyword} :require [:id :field]}
+    :coerce {:id :int :field :keyword :value :string} :require [:id :field]}
    (merge {:cmds ["start"] :fn (status-cmd "in-progress") :spec start-spec} id-arg)
    (merge {:cmds ["review"] :fn (status-cmd "review") :spec force-spec} id-arg)
    (merge {:cmds ["done"] :fn (status-cmd "done") :spec write-spec} id-arg)
