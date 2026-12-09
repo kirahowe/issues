@@ -1,0 +1,11 @@
+{:id 18
+ :title "add -p with a number crashes: Long cannot be cast to Named"
+ :status :review
+ :type :bug
+ :priority :p2
+ :created "2026-11-18"
+ :updated "2026-12-09"
+ :tags #{}
+ :blocked-by #{}
+ :related #{"issues#21"}
+ :details "18-add-p-with-a-number-crashes-long-cannot-be-cast-to-named.md"}

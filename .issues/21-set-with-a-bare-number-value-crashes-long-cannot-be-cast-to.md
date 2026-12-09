@@ -26,10 +26,15 @@ fail"), and that note can go once this is fixed.
 
 ## Acceptance criteria
 
-- [ ] `issues set <n> related 6` records `6` as a related issue
-- [ ] `issues set <n> blocked-by 6` records the single blocker
-- [ ] `issues set <n> tags 2026` stores the tag as the string `"2026"`
-- [ ] A regression test covers a bare numeric `set` value
+- [x] `issues set <n> related 6` records `6` as a related issue
+  - Receipt: a bare id is stored as this project's ref, `set 1 related 2` gives `#{"canon#2"}` in `set-keeps-a-numeric-value-as-text`, change zmmmukrl
+  - Receipt: by hand in a scratch project, `set 1 related 2` stored `repro#2`
+- [x] `issues set <n> blocked-by 6` records the single blocker
+  - Receipt: `set-keeps-a-numeric-value-as-text` asserts `#{2}`, change zmmmukrl
+- [x] `issues set <n> tags 2026` stores the tag as the string `"2026"`
+  - Receipt: `set-keeps-a-numeric-value-as-text` asserts `#{"2026"}`, change zmmmukrl
+- [x] A regression test covers a bare numeric `set` value
+  - Receipt: `set-keeps-a-numeric-value-as-text` in test/issues/cli_test.clj; `bb test` passed, 194 tests, 0 failures
 
 ## Plan
 
@@ -40,3 +45,8 @@ Declare `:coerce {:value :string}` on the `set` command, or otherwise keep
 
 - 2026-12-03: filed from an external report and reproduced. Linked to #18 as
   the same root cause.
+- 2026-12-09: fixed with #18 in change zmmmukrl. `set` declares `:value :string`.
+  `related` only holds `project#id` refs, so a bare id now means this project
+  and is stored as one; otherwise `related 6` would only trade the crash for a
+  validation error. `parts 2` works by hand too. I dropped the skill's note
+  about numeric `set` values auto-coercing.

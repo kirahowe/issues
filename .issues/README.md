@@ -10,11 +10,11 @@
 | [1](1-one-off-migration-script-for-the-secrets-and-clj-llm-issues.edn) | One-off migration script for the secrets and clj-llm .issues dirs | chore | P1 |
 | [5](5-wire-the-issues-skill-into-the-configs-repo-and-a.edn) | Wire the issues skill into the configs repo and a SessionStart hook | chore | P1 |
 | [15](15-let-agents-close-issues-without-waiting-on-kira-s-review.md) | Let agents close issues without waiting on Kira's review | feature | P1 |
-| [16](16-show-an-issue-s-status-the-same-in-every-workspace.md) | Show an issue's status the same in every workspace | feature | P1 |
-| [2](2-renumber-command-to-resolve-duplicate-ids-after-a-workspace.edn) | renumber command to resolve duplicate ids after a workspace lands | feature | P2 |
 | [6](6-embedding-or-llm-backed-duplicate-and-bug-cluster-analyzers.edn) | Embedding or LLM-backed duplicate and bug-cluster analyzers via clj-llm | idea | P2 |
+| [22](22-doctor-flags-an-id-collision-for-one-issue-filed-on-a.md) | doctor flags an id collision for one issue filed on a shared branch above trunk | bug | P2 |
 | [3](3-rename-command-to-refresh-an-issue-s-slug-after-a-title.edn) | rename command to refresh an issue's slug after a title change | feature | P3 |
 | [4](4-mtime-based-snapshot-cache-for-large-project-sets.edn) | mtime-based snapshot cache for large project sets | feature | P3 |
+| [20](20-store-a-project-s-issues-in-a-database.md) | Store a project's issues in a database | idea | P3 |
 
 ### Ready
 
@@ -25,19 +25,25 @@
 | [10](10-fix-cli-help-coercion-output-formats-and-error-reporting.md) | Fix CLI help, coercion, output formats, and error reporting | bug | P1 |
 | [11](11-constrain-details-paths-and-markdown-link-destinations.md) | Constrain details paths and Markdown link destinations | bug | P1 |
 | [12](12-prepare-the-public-alpha-release-and-jvm-library-contract.md) | Prepare the public alpha release and JVM library contract | chore | P1 |
+| [19](19-keep-a-project-s-issues-on-github-with-issues-as-a-local.md) | Let a project keep its issues on GitHub instead of in .issues | feature | P1 |
 | [17](17-accept-a-value-of-digits-alone-in-issues-set.md) | Accept a value of digits alone in issues set | bug | P2 |
 
 ### Review
 
 | ID | Title | Type | Priority |
 | --- | --- | --- | --- |
-| [7](7-simple-local-ui-to-see-issues-at-a-glance-from-any-project.md) | Simple local UI to see issues at a glance from any project dir | feature | P1 |
-| [13](13-terminal-review-inbox-to-approve-reject-or-request-changes.md) | Terminal review inbox to approve, reject, or request changes | feature | P2 |
-| [14](14-require-checked-acceptance-criteria-with-receipts-before.md) | Require checked acceptance criteria with receipts before review | feature | P2 |
+| [16](16-show-an-issue-s-status-the-same-in-every-workspace.md) | Show an issue's status the same in every workspace | feature | P1 |
+| [2](2-renumber-command-to-resolve-duplicate-ids-after-a-workspace.md) | renumber command to resolve duplicate ids after a workspace lands | feature | P2 |
+| [18](18-add-p-with-a-number-crashes-long-cannot-be-cast-to-named.md) | add -p with a number crashes: Long cannot be cast to Named | bug | P2 |
+| [21](21-set-with-a-bare-number-value-crashes-long-cannot-be-cast-to.md) | set with a bare number value crashes: Long cannot be cast to CharSequence | bug | P2 |
 
 ## Done
 
-_none_
+| ID | Title | Type | Priority |
+| --- | --- | --- | --- |
+| [7](7-simple-local-ui-to-see-issues-at-a-glance-from-any-project.md) | Simple local UI to see issues at a glance from any project dir | feature | P1 |
+| [13](13-terminal-review-inbox-to-approve-reject-or-request-changes.md) | Terminal review inbox to approve, reject, or request changes | feature | P2 |
+| [14](14-require-checked-acceptance-criteria-with-receipts-before.md) | Require checked acceptance criteria with receipts before review | feature | P2 |
 
 ## Dropped
 
