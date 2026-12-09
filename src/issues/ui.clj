@@ -135,11 +135,13 @@
      (str "/" (when (seq params) (str "?" (str/join "&" params)))))))
 
 (defn- project-nav
-  [projects filter-id group epic]
+  "Links to each project's board. They drop any epic, since an epic id
+  belongs to one project."
+  [projects filter-id group]
   [:nav.projects
-   [:a {:href (board-href nil group epic) :class (when-not filter-id "on")} "all"]
+   [:a {:href (board-href nil group) :class (when-not filter-id "on")} "all"]
    (for [p projects]
-     [:a {:href (board-href (:id p) group epic) :class (when (= filter-id (:id p)) "on")}
+     [:a {:href (board-href (:id p) group) :class (when (= filter-id (:id p)) "on")}
       (:id p)
       [:span.count (count (filter query/open? (:issues p)))]])])
 
@@ -180,12 +182,15 @@
   "The board over PROJECTS (each `{:id :issues}`), optionally narrowed to
   FILTER-ID when there are several. GROUP `:tag` lays it out as one
   swimlane per tag instead of one set of columns. EPIC, an issue id,
-  narrows it to the parts of that epic. Epic badges and part links are
-  resolved against every project's issues, whatever the filter."
+  narrows it to the parts of that epic, and needs FILTER-ID when there
+  are several projects, since ids repeat across them. Epic badges and part
+  links are resolved against every project's issues, whatever the filter."
   ([projects filter-id] (board-page projects filter-id nil nil))
   ([projects filter-id group] (board-page projects filter-id group nil))
-  ([projects filter-id group epic]
+  ([projects filter-id group asked-epic]
    (let [multi? (> (count projects) 1)
+         unscoped? (and asked-epic multi? (nil? filter-id))
+         epic (when-not unscoped? asked-epic)
          shown (if filter-id (filter #(= filter-id (:id %)) projects) projects)
          ctx (context (vec (mapcat :issues projects)))
          shown-issues (vec (mapcat :issues shown))
@@ -197,11 +202,13 @@
      (page title {:refresh? true}
            [:header
             [:h1 title]
-            (when multi? (project-nav projects filter-id group epic))
+            (when multi? (project-nav projects filter-id group))
             (group-nav filter-id group epic)
             (when epic
               [:span.muted "parts of #" epic " "
-               [:a {:href (board-href filter-id group)} "show all"]])]
+               [:a {:href (board-href filter-id group)} "show all"]])
+            (when unscoped?
+              [:span.muted "pick a project to see the parts of #" asked-epic])]
            (if group
              (lanes-view open-issues shown-issues multi? ctx)
              (columns-view open-issues multi? ctx))
@@ -210,7 +217,10 @@
              " · Dropped " (count (by-status :dropped))]
             [:ul (for [issue closed]
                    [:li [:a {:href (issue-href issue)} (issue-label issue multi?)]
-                    " " (:title issue) [:span.muted " " (name (:status issue))]])]]))))
+                    " " (:title issue) [:span.muted " " (name (:status issue))]
+                    (for [e (query/epics-of issue (:scope ctx))]
+                      [:span.epic-ref " " [:a {:href (issue-href e) :title (:title e)}
+                                           "↑ #" (:id e)]])])]]))))
 
 (defn- set-cell [s] (if (seq s) (str/join ", " (sort-by str s)) "-"))
 

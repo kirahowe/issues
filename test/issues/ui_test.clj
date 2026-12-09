@@ -121,7 +121,7 @@
       (is (str/includes? board "<span class=\"badge\" title=\"parts done\">1/2</span>")))
     (testing "a part card links to its epic, and other issues do not"
       (is (str/includes? board "href=\"/i/p/1\" title=\"Epic stream\">↑ #1</a>"))
-      (is (= 1 (count (re-seq #"↑ #1<" board)))))
+      (is (= 1 (count (re-seq #"<div class=\"epic-ref\">" board)))))
     (testing "?epic narrows the board to that epic's parts and keeps the other params"
       (let [narrowed (:body (get-page handler "/" "epic=1&project=p&group=tag"))]
         (is (str/includes? narrowed "Scorer part"))
@@ -129,7 +129,15 @@
         (is (not (str/includes? narrowed "Unrelated")))
         (is (not (str/includes? narrowed "Other project")))
         (is (str/includes? narrowed "href=\"/?project=p&amp;epic=1\""))
-        (is (str/includes? narrowed "href=\"/?project=q&amp;group=tag&amp;epic=1\""))))
+        (is (str/includes? narrowed "href=\"/?project=q&amp;group=tag\""))
+        (is (not (str/includes? narrowed "project=q&amp;group=tag&amp;epic")))))
+    (testing "?epic without a project, over several projects, asks for one"
+      (let [body (:body (get-page handler "/" "epic=1"))]
+        (is (str/includes? body "pick a project to see the parts of #1"))
+        (is (str/includes? body "Unrelated"))))
+    (testing "a closed part in the done list links to its epic"
+      (is (str/includes? board (str "Runner part<span class=\"muted\"> done</span>"
+                                    "<span class=\"epic-ref\"> <a href=\"/i/p/1\""))))
     (testing "the epic's page lists parts with status and links to the narrowed board"
       (let [body (:body (get-page handler "/i/p/1"))]
         (is (str/includes? body "<h2>Parts</h2>"))
