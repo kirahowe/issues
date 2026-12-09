@@ -19,6 +19,10 @@
 (defn- issues-dir [tmp] (str (fs/path tmp ".issues")))
 (defn- readme [tmp] (slurp (str (fs/path (issues-dir tmp) "README.md"))))
 
+(deftest version
+  (is (= "issues 0.1.0\n" (:data (cli/run ["version"]))))
+  (is (= "issues 0.1.0\n" (:data (cli/run ["--version"])))))
+
 (deftest help-and-unknown
   (is (= 0 (:exit (cli/run ["help"]))))
   (is (= 0 (:exit (cli/run []))))

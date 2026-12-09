@@ -22,6 +22,7 @@
             [issues.store :as store]
             [issues.tui :as tui]
             [issues.ui :as ui]
+            [issues.version :as version]
             [issues.workspace :as workspace]))
 
 ;;;; Results and errors
@@ -194,6 +195,7 @@
     "  index                         Regenerate .issues/README.md"
     "  doctor                        Report problems (exit 2 when any errors)"
     "  ui [--port n] [--no-open]     Serve a local board of every project at or below here"
+    "  version                       Print the installed version"
     ""
     "list, tags, next, inbox and doctor accept --all to span every discovered project;"
     "ui does too, and --local to show only the project at or above --dir."
@@ -221,6 +223,9 @@
 
 (defn- cmd-help [_]
   (ok :message usage))
+
+(defn- cmd-version [_]
+  (ok :message (str "issues " version/version "\n")))
 
 (defn- cmd-init [{:keys [opts]}]
   (let [root (start-dir opts)
@@ -712,6 +717,7 @@
 
 (def table
   [{:cmds ["help"] :fn cmd-help}
+   {:cmds ["version"] :fn cmd-version}
    {:cmds ["init"] :fn cmd-init :spec {:id {:ref "<id>"}}}
    {:cmds ["add"] :fn cmd-add}
    {:cmds ["list"] :fn cmd-list :spec list-spec}
@@ -778,9 +784,10 @@
         capture (fn [f] (fn [m] (reset! opts (:opts m)) (f m)))
         table (mapv #(update % :fn capture) table)
         result (try
-                 (if (some #{"-h" "--help"} (take-while #(str/starts-with? % "-") args))
-                   (cmd-help nil)
-                   (cli/dispatch table (vec args) {:spec global-spec}))
+                 (let [flags (set (take-while #(str/starts-with? % "-") args))]
+                   (cond (some flags ["-h" "--help"]) (cmd-help nil)
+                         (flags "--version") (cmd-version nil)
+                         :else (cli/dispatch table (vec args) {:spec global-spec})))
                  (catch clojure.lang.ExceptionInfo e
                    (let [data (ex-data e)]
                      (cond
