@@ -6,7 +6,8 @@
   a `java.nio.file.Path`."
   (:require [babashka.fs :as fs]
             [clojure.string :as str]
-            [issues.issue :as issue]))
+            [issues.issue :as issue]
+            [issues.query :as query]))
 
 (def file-pattern
   "Matches an issue file name: a leading id, a `-`, anything, `.edn`."
@@ -354,9 +355,18 @@
 (defn index-markdown
   "Deterministic `README.md` markdown for PROJECT-ID's ISSUES: open issues
   grouped by status, then done, then dropped. Issues whose `:status` isn't
-  in `issue/statuses` are skipped. Ends with a single trailing newline."
+  in `issue/statuses` are skipped. An epic's title carries its progress,
+  as in `Evals (3/5)`. Ends with a single trailing newline."
   [project-id issues]
-  (let [known (filter #(contains? (set issue/statuses) (:status %)) issues)
+  (let [index (query/index-issues issues)
+        with-progress (fn [i]
+                        (if (query/epic? i)
+                          (let [{:keys [done total]} (query/progress i index)]
+                            (update i :title str " (" done "/" total ")"))
+                          i))
+        known (->> issues
+                   (filter #(contains? (set issue/statuses) (:status %)))
+                   (map with-progress))
         open (filter #(contains? issue/open-statuses (:status %)) known)
         done (filter #(= :done (:status %)) known)
         dropped (filter #(= :dropped (:status %)) known)

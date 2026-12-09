@@ -59,7 +59,8 @@ refresh. `?group=tag` (the "by tag" link in the header) lays the board out as
 one swimlane per tag, each with the status columns. An epic's card shows a
 `3/5` progress badge and a part's card links back to its epic (`↑ #12`). An
 epic's page lists its parts with their live status, and `?epic=12` (the
-"view parts on board" link) narrows the board to those parts. By default
+"view parts on board" link, which also sets `?project=`, since ids repeat
+across projects) narrows the board to those parts. By default
 it shows every project at or below the current directory (starting from
 the enclosing project's root when run inside one), nested projects
 included, crawling as deep as the configured `:max-depth`. `--local`
@@ -136,7 +137,8 @@ contain each other (`part-cycle`) as errors, and warns when an epic is in
 review or done with a part still open (`epic-open-parts`).
 
 `.issues/README.md` is generated (first line is a marker) so GitHub renders an
-index; the tool never overwrites a README it did not write.
+index; the tool never overwrites a README it did not write. An epic's row
+there carries its progress after the title, as in `Evals (3/5)`.
 
 **Working copies share one view.** A project checked out more than once,
 as jj workspaces or git worktrees, has an `.issues/` in every copy, and a

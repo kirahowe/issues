@@ -233,6 +233,17 @@
                :file "/tmp/1-x.edn"}]
     (is (str/includes? (store/index-markdown "p" [issue]) "a \\| b"))))
 
+(deftest index-markdown-shows-epic-progress
+  (let [mk (fn [id status & {:as more}]
+             (merge {:id id :title (str "T" id) :status status :type :feature :priority :p1
+                     :file (str "/tmp/" id "-x.edn")}
+                    more))
+        md (store/index-markdown "p" [(mk 1 :in-progress :parts #{2 3})
+                                      (mk 2 :done)
+                                      (mk 3 :ready)])]
+    (is (str/includes? md "| T1 (1/2) |"))
+    (is (str/includes? md "| T2 |"))))
+
 (deftest index-markdown-empty-issues
   (let [md (store/index-markdown "p" [])]
     (is (str/includes? md "## Open\n\n_none_"))
