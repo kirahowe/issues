@@ -1,10 +1,10 @@
 {:id 14
  :title "Require checked acceptance criteria with receipts before review"
- :status :review
+ :status :done
  :type :feature
  :priority :p2
  :created "2026-10-19"
- :updated "2026-10-19"
+ :updated "2026-11-16"
  :tags #{"agents" "review"}
  :blocked-by #{}
  :related #{}

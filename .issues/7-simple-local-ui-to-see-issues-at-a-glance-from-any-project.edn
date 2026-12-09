@@ -1,10 +1,10 @@
 {:id 7
  :title "Simple local UI to see issues at a glance from any project dir"
- :status :review
+ :status :done
  :type :feature
  :priority :p1
  :created "2026-09-01"
- :updated "2026-09-01"
+ :updated "2026-11-16"
  :tags #{}
  :blocked-by #{}
  :related #{}
