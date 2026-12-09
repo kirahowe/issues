@@ -100,7 +100,8 @@
     (testing "an issue of another project does not inherit"
       (is (= #{} (query/effective-tags other-project issues))))
     (testing "an absent or nil :parts is fine"
-      (is (= #{} (query/effective-tags (issue 4 :ready :p1) [(assoc epic :parts nil) (issue 4 :ready :p1)]))))
+      (is (= #{} (query/effective-tags (issue 4 :ready :p1)
+                                       [(assoc epic :parts nil) (issue 4 :ready :p1)]))))
     (testing "inheritance stops after one level"
       (let [top (issue 10 :ready :p1 :tags #{"stream"} :parts #{11})
             mid (issue 11 :ready :p1 :tags #{"mid"} :parts #{12})
@@ -129,7 +130,8 @@
     (testing "issues sort by lifecycle, priority, then id"
       (is (= [3] (map :id (:issues (last groups))))))
     (testing "counts per group"
-      (is (= {:ready 1 :in-progress 1 :total 2} (select-keys (:counts (first groups)) [:ready :in-progress :total]))))
+      (is (= {:ready 1 :in-progress 1 :total 2}
+             (select-keys (:counts (first groups)) [:ready :in-progress :total]))))
     (testing "no untagged group when everything is tagged"
       (is (= ["cd"] (map :tag (query/group-by-tag [(issue 2 :ready :p1 :tags #{"cd"})])))))
     (testing "empty input gives no groups"

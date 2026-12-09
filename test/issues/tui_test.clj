@@ -110,7 +110,8 @@
   (let [reviews (filter #(= :review (:status %)) tagged)
         flat (tui/grouped-reviews reviews tagged)]
     (testing "groups by tag name, untagged last, an issue once under its first group"
-      (is (= [["a#1" "cd"] ["a#2" "evals"] ["a#3" "obs"] ["a#5" nil]] (map (juxt :ref :group) flat))))
+      (is (= [["a#1" "cd"] ["a#2" "evals"] ["a#3" "obs"] ["a#5" nil]]
+             (map (juxt :ref :group) flat))))
     (testing "an epic that is not itself in review still lends its tag"
       (is (= "evals" (:group (second flat)))))
     (testing "without tags there are no groups to speak of"
@@ -142,7 +143,8 @@
 
 (deftest no-headings-when-nothing-is-tagged
   (let [flat (tui/grouped-reviews issues issues)
-        lines (map #(str/replace % #"\u001b\[[0-9;?]*[A-Za-z]" "") (tui/render (tui/init-state flat) 12 60))]
+        lines (map #(str/replace % #"\u001b\[[0-9;?]*[A-Za-z]" "")
+                   (tui/render (tui/init-state flat) 12 60))]
     (is (not-any? #(str/includes? % "(untagged)") lines))))
 
 (def epic-scope

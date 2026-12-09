@@ -238,7 +238,8 @@
             (when (seq epics)
               (list [:dt "part of"]
                     [:dd (interpose ", " (for [e epics]
-                                           [:a {:href (issue-href e)} (str "#" (:id e) " " (:title e))]))]))
+                                           [:a {:href (issue-href e)}
+                                            (str "#" (:id e) " " (:title e))]))]))
             [:dt "blocked by"] [:dd (if (seq (:blocked-by issue))
                                       (interpose ", " (for [b (sort (:blocked-by issue))]
                                                         [:a {:href (href b)} (str "#" b)]))
@@ -284,9 +285,9 @@
 
 (defn handler
   "A Ring handler over LOAD, a function returning the current vector of
-  projects (each `{:id :issues}`). Routes: `/` (board; `?project=` filters, `?group=tag` lays it out as swimlanes and
-  `?epic=N` narrows it to that epic's parts)
-  and `/i/<project>/<id>`; anything else is 404."
+  projects (each `{:id :issues}`). Routes: `/` (board; `?project=`
+  filters, `?group=tag` lays it out as swimlanes and `?epic=N` narrows it
+  to that epic's parts) and `/i/<project>/<id>`; anything else is 404."
   [load]
   (fn [{:keys [uri query-string]}]
     (let [projects (load)

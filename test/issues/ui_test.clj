@@ -134,8 +134,10 @@
       (let [body (:body (get-page handler "/i/p/1"))]
         (is (str/includes? body "<h2>Parts</h2>"))
         (is (str/includes? body "1/2 done, 1 dropped"))
-        (is (str/includes? body "<a href=\"/i/p/2\">#2</a> Scorer part<span class=\"muted\"> ready"))
-        (is (str/includes? body "<a href=\"/i/p/4\">#4</a> Dropped part<span class=\"muted\"> dropped"))
+        (is (str/includes? body (str "<a href=\"/i/p/2\">#2</a> Scorer part"
+                                     "<span class=\"muted\"> ready")))
+        (is (str/includes? body (str "<a href=\"/i/p/4\">#4</a> Dropped part"
+                                     "<span class=\"muted\"> dropped")))
         (is (not (str/includes? body "/i/p/9")))
         (is (str/includes? body "href=\"/?project=p&amp;epic=1\">view parts on board"))))
     (testing "a part's page names its epic, in its own project only"

@@ -93,7 +93,8 @@
     "no issues\n"
     (str/join "\n"
               (for [{:keys [tag issues counts]} (:groups data)]
-                (str (or tag "(untagged)") "  (" (open-count counts) " open, " (:total counts) " total)\n"
+                (str (or tag "(untagged)")
+                     "  (" (open-count counts) " open, " (:total counts) " total)\n"
                      (issue-table issues (:all? data)))))))
 
 (defmethod human :tags [{:keys [data]}]

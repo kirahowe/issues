@@ -150,7 +150,8 @@
   ISSUES that lists that child in `:parts`."
   [issues]
   (reduce (fn [acc epic]
-            (reduce (fn [acc child] (update acc [(:project epic) child] (fnil into #{}) (:tags epic)))
+            (reduce (fn [acc child]
+                      (update acc [(:project epic) child] (fnil into #{}) (:tags epic)))
                     acc
                     (:parts epic)))
           {}

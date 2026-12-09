@@ -176,7 +176,8 @@
     "  show <id>                     Metadata plus details text"
     "  details <id>                  Create the details file if needed; print its path"
     "  edit <id>                     Open the details file in $EDITOR"
-    "  set <id> <field> <value>      status, type, priority, title, tags, blocked-by, parts,\n                                related (an issue with parts is an epic)"
+    "  set <id> <field> <value>      status, type, priority, title, tags, blocked-by,"
+    "                                parts, related (an issue with parts is an epic)"
     "  start | review | done | drop <id>"
     "                                review needs every acceptance criterion checked"
     "                                with a receipt, and every part of an epic"
@@ -368,7 +369,7 @@
       (cond
         (:workspace found)
         (fail (str (:ref found) " is " status " in workspace " (:workspace found)
-                   " (" (str (fs/parent (:dir found))) ").\n"
+                   " (" (fs/parent (:dir found)) ").\n"
                    "Its work belongs there; pass --force to take it over in this copy."))
 
         (= :in-progress (:status found))
@@ -714,7 +715,8 @@
    {:cmds ["init"] :fn cmd-init :spec {:id {:ref "<id>"}}}
    {:cmds ["add"] :fn cmd-add}
    {:cmds ["list"] :fn cmd-list :spec list-spec}
-   {:cmds ["tags"] :fn cmd-tags :spec {:closed {:coerce :boolean :desc "Include tags with no open issues"}}}
+   {:cmds ["tags"] :fn cmd-tags
+    :spec {:closed {:coerce :boolean :desc "Include tags with no open issues"}}}
    (merge {:cmds ["show"] :fn cmd-show} id-arg)
    (merge {:cmds ["details"] :fn cmd-details :spec write-spec} id-arg)
    (merge {:cmds ["edit"] :fn cmd-edit :spec write-spec} id-arg)
