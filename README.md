@@ -11,11 +11,24 @@ for review.
 
 ## Install
 
-Needs [babashka](https://babashka.org) and [bbin](https://github.com/babashka/bbin).
+With Homebrew:
+
+```sh
+brew install kirahowe/tap/issues
+```
+
+That pulls in [babashka](https://babashka.org) 1.12.0 or later, the only
+runtime dependency. The agent skill in `skills/issues/` is installed under
+`$(brew --prefix)/share/issues/skills`. Link or copy it into your agent's
+skills directory.
+
+From a checkout, with babashka and [bbin](https://github.com/babashka/bbin):
 
 ```sh
 bb install          # runs `bbin install .`, publishing `issues` on your PATH
 ```
+
+`issues version` prints the installed version.
 
 ## Quick start
 
