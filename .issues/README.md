@@ -36,9 +36,7 @@
 
 | ID | Title | Type | Priority |
 | --- | --- | --- | --- |
-| [16](16-show-an-issue-s-status-the-same-in-every-workspace.md) | Show an issue's status the same in every workspace | feature | P1 |
 | [23](23-editing-an-issue-trunk-filed-after-a-workspace-forked.md) | Editing an issue trunk filed after a workspace forked reports a false id collision | bug | P1 |
-| [2](2-renumber-command-to-resolve-duplicate-ids-after-a-workspace.md) | renumber command to resolve duplicate ids after a workspace lands | feature | P2 |
 | [18](18-add-p-with-a-number-crashes-long-cannot-be-cast-to-named.md) | add -p with a number crashes: Long cannot be cast to Named | bug | P2 |
 | [21](21-set-with-a-bare-number-value-crashes-long-cannot-be-cast-to.md) | set with a bare number value crashes: Long cannot be cast to CharSequence | bug | P2 |
 | [26](26-a-numeric-note-crashes-approve-changes-and-reject.md) | A numeric --note crashes approve, changes and reject | bug | P2 |
@@ -48,6 +46,8 @@
 | ID | Title | Type | Priority |
 | --- | --- | --- | --- |
 | [7](7-simple-local-ui-to-see-issues-at-a-glance-from-any-project.md) | Simple local UI to see issues at a glance from any project dir | feature | P1 |
+| [16](16-show-an-issue-s-status-the-same-in-every-workspace.md) | Show an issue's status the same in every workspace | feature | P1 |
+| [2](2-renumber-command-to-resolve-duplicate-ids-after-a-workspace.md) | renumber command to resolve duplicate ids after a workspace lands | feature | P2 |
 | [13](13-terminal-review-inbox-to-approve-reject-or-request-changes.md) | Terminal review inbox to approve, reject, or request changes | feature | P2 |
 | [14](14-require-checked-acceptance-criteria-with-receipts-before.md) | Require checked acceptance criteria with receipts before review | feature | P2 |
 
