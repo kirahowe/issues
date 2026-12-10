@@ -140,10 +140,10 @@
 (def global-spec
   {:json {:coerce :boolean :desc "Output JSON"}
    :edn {:coerce :boolean :desc "Output EDN"}
-   :dir {:alias :C :ref "<dir>" :desc "Act as if run from <dir>"}
+   :dir {:alias :C :coerce :string :ref "<dir>" :desc "Act as if run from <dir>"}
    :all {:coerce :boolean :desc "Act on every discovered project"}
-   :project {:ref "<id>" :desc "Act on the discovered project <id>"}
-   :config {:ref "<path>" :desc "Config file (default ~/.config/issues/config.edn)"}
+   :project {:coerce :string :ref "<id>" :desc "Act on the discovered project <id>"}
+   :config {:coerce :string :ref "<path>" :desc "Config file (default ~/.config/issues/config.edn)"}
    :help {:alias :h :coerce :boolean :desc "Show help"}})
 
 (def add-spec
@@ -713,12 +713,12 @@
                              "or take one over from another workspace")}}))
 
 (def ^:private note-spec
-  {:note {:ref "<text>" :desc "A line for the details log"}})
+  {:note {:coerce :string :ref "<text>" :desc "A line for the details log"}})
 
 (def table
   [{:cmds ["help"] :fn cmd-help}
    {:cmds ["version"] :fn cmd-version}
-   {:cmds ["init"] :fn cmd-init :spec {:id {:ref "<id>"}}}
+   {:cmds ["init"] :fn cmd-init :spec {:id {:coerce :string :ref "<id>"}}}
    {:cmds ["add"] :fn cmd-add}
    {:cmds ["list"] :fn cmd-list :spec list-spec}
    {:cmds ["tags"] :fn cmd-tags
@@ -741,7 +741,8 @@
    (merge {:cmds ["unblock"] :fn cmd-unblock :spec (merge write-spec {:on {:coerce :int}})} id-arg)
    (merge {:cmds ["renumber"] :fn cmd-renumber
            :spec {:to {:coerce :int :ref "<n>" :desc "The new id (default: the next free one)"}
-                  :file {:ref "<name>" :desc "Which file, when several here share the id"}
+                  :file {:coerce :string :ref "<name>"
+                         :desc "Which file, when several here share the id"}
                   :force {:coerce :boolean :desc "Renumber an issue this copy has not changed"}}}
           id-arg)
    {:cmds ["next"] :fn cmd-next}
@@ -763,8 +764,9 @@
    {:cmds ["analyze"] :fn cmd-analyze
     :spec {:kind {:coerce :keyword} :threshold {:coerce :double}
            :include-closed {:coerce :boolean} :no-save {:coerce :boolean}
-           :file {:ref "<path>"}}}
-   {:cmds ["insights"] :fn cmd-insights :spec {:kind {:coerce :keyword} :file {:ref "<path>"}}}
+           :file {:coerce :string :ref "<path>"}}}
+   {:cmds ["insights"] :fn cmd-insights
+    :spec {:kind {:coerce :keyword} :file {:coerce :string :ref "<path>"}}}
    {:cmds [] :fn cmd-unknown}])
 
 ;;;; Entry points

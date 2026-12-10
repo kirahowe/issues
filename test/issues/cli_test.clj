@@ -132,6 +132,18 @@
       (is (= #{"canon#2" "other#3"}
              (:related (:data (run tmp "set" "1" "related" "2, other#3"))))))))
 
+(deftest digit-only-option-values-stay-text
+  (test-util/with-temp [tmp "canonical"]
+    (is (str/includes? (:data (do (run tmp "changes" "2" "--note" "42")
+                                  (run tmp "show" "2" "--edn")))
+                       "changes requested: 42"))
+    (is (str/includes? (:data (do (run tmp "approve" "1" "--note" "7")
+                                  (run tmp "show" "1" "--edn")))
+                       "approved: 7")))
+  (test-util/with-temp [tmp nil]
+    (run tmp "init" "--id" "2024")
+    (is (= "{:id \"2024\"}\n" (slurp (str (fs/path (issues-dir tmp) "project.edn")))))))
+
 (deftest status-sugar
   (test-util/with-temp [tmp "canonical"]
     (is (= :in-progress (:status (:data (run tmp "start" "1")))))
