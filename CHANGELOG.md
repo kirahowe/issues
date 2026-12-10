@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-10)
 
 The first tagged release, for installing through `kirahowe/tap`. Early
 software: the `.issues/` file format and the `--json`/`--edn` output may
