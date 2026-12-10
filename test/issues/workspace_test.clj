@@ -74,6 +74,29 @@
         (is (= :local (:from (placed 2))))
         (is (= :id-collision (:problem (placed 2))))))))
 
+(deftest editing-an-issue-trunk-filed-after-the-fork-is-a-change
+  ;; w forked before trunk filed 2, then a write copied trunk's 2 in and
+  ;; edited it. Same file name, so it's trunk's issue, changed in w.
+  (let [fork {"1-a.edn" "a1"}
+        w-disk (assoc fork "2-b.edn" "b2")]
+    (testing "seen from main, w holds it"
+      (is (= {:from :copy :copy "w" :changed-in ["w"]}
+             ((workspace/resolve-ids (lay t1 ["main" true t1 t1] ["w" false fork w-disk])) 2))))
+    (testing "seen from w, its own change stands"
+      (is (= {:from :local :changed-in ["w"]}
+             ((workspace/resolve-ids (lay t1 ["main" false t1 t1] ["w" true fork w-disk])) 2))))))
+
+(deftest an-issue-from-a-shared-branch-is-one-issue
+  ;; 3 was filed on a branch both copies sit on, above trunk. Changed
+  ;; differently in each, it's a conflict to settle, not two issues.
+  (let [shared (assoc t1 "3-c.edn" "c1")
+        placed (workspace/resolve-ids
+                (lay t1
+                     ["main" true t1 t1]
+                     ["w1" false t1 shared]
+                     ["w2" false t1 (assoc shared "3-c.edn" "c2")]))]
+    (is (= :workspace-conflict (:problem (placed 3))))))
+
 (deftest two-workspaces-filing-the-same-id-collide
   (let [placed (workspace/resolve-ids
                 (lay t1

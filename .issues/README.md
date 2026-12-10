@@ -10,12 +10,9 @@
 | [1](1-one-off-migration-script-for-the-secrets-and-clj-llm-issues.edn) | One-off migration script for the secrets and clj-llm .issues dirs | chore | P1 |
 | [5](5-wire-the-issues-skill-into-the-configs-repo-and-a.edn) | Wire the issues skill into the configs repo and a SessionStart hook | chore | P1 |
 | [15](15-let-agents-close-issues-without-waiting-on-kira-s-review.md) | Let agents close issues without waiting on Kira's review | feature | P1 |
-| [23](23-editing-an-issue-trunk-filed-after-a-workspace-forked.md) | Editing an issue trunk filed after a workspace forked reports a false id collision | bug | P1 |
 | [24](24-a-squash-merged-worktree-keeps-holding-its-issues.md) | A squash-merged worktree keeps holding its issues | bug | P1 |
 | [6](6-embedding-or-llm-backed-duplicate-and-bug-cluster-analyzers.edn) | Embedding or LLM-backed duplicate and bug-cluster analyzers via clj-llm | idea | P2 |
-| [22](22-doctor-flags-an-id-collision-for-one-issue-filed-on-a.md) | doctor flags an id collision for one issue filed on a shared branch above trunk | bug | P2 |
 | [25](25-start-force-take-over-leaves-the-issue-held-by-the-original.md) | start --force take-over leaves the issue held by the original workspace | bug | P2 |
-| [26](26-a-numeric-note-crashes-approve-changes-and-reject.md) | A numeric --note crashes approve, changes and reject | bug | P2 |
 | [27](27-the-review-tui-writes-verdicts-past-workspace-conflicts-and.md) | The review TUI writes verdicts past workspace conflicts and with stale trunk text | bug | P2 |
 | [3](3-rename-command-to-refresh-an-issue-s-slug-after-a-title.edn) | rename command to refresh an issue's slug after a title change | feature | P3 |
 | [4](4-mtime-based-snapshot-cache-for-large-project-sets.edn) | mtime-based snapshot cache for large project sets | feature | P3 |
@@ -33,15 +30,18 @@
 | [12](12-prepare-the-public-alpha-release-and-jvm-library-contract.md) | Prepare the public alpha release and JVM library contract | chore | P1 |
 | [19](19-keep-a-project-s-issues-on-github-with-issues-as-a-local.md) | Let a project keep its issues on GitHub instead of in .issues | feature | P1 |
 | [17](17-accept-a-value-of-digits-alone-in-issues-set.md) | Accept a value of digits alone in issues set | bug | P2 |
+| [22](22-doctor-flags-an-id-collision-for-one-issue-filed-on-a.md) | doctor flags an id collision for one issue filed on a shared branch above trunk | bug | P2 |
 
 ### Review
 
 | ID | Title | Type | Priority |
 | --- | --- | --- | --- |
 | [16](16-show-an-issue-s-status-the-same-in-every-workspace.md) | Show an issue's status the same in every workspace | feature | P1 |
+| [23](23-editing-an-issue-trunk-filed-after-a-workspace-forked.md) | Editing an issue trunk filed after a workspace forked reports a false id collision | bug | P1 |
 | [2](2-renumber-command-to-resolve-duplicate-ids-after-a-workspace.md) | renumber command to resolve duplicate ids after a workspace lands | feature | P2 |
 | [18](18-add-p-with-a-number-crashes-long-cannot-be-cast-to-named.md) | add -p with a number crashes: Long cannot be cast to Named | bug | P2 |
 | [21](21-set-with-a-bare-number-value-crashes-long-cannot-be-cast-to.md) | set with a bare number value crashes: Long cannot be cast to CharSequence | bug | P2 |
+| [26](26-a-numeric-note-crashes-approve-changes-and-reject.md) | A numeric --note crashes approve, changes and reject | bug | P2 |
 
 ## Done
 

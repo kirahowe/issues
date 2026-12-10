@@ -287,10 +287,16 @@
                              {:name (:name c)
                               :local? (:local? c)
                               :new? (empty? (files-for (:fork-files c) id))
+                              :edn-name (first (:edn entry))
                               :key (content-key entry)}))
-                  ;; A new issue whose id trunk already uses for something
-                  ;; else is a collision, not a change to trunk's issue.
+                  ;; The edn file name says which issue a file is: the id and
+                  ;; slug are fixed when it is filed. A copy can hold an issue
+                  ;; its fork point lacks without having filed it, because a
+                  ;; write copied it in from trunk or it came from a branch the
+                  ;; copies share. So only a new file under a different name
+                  ;; from trunk's is a collision with trunk's issue.
                   colliding (filter #(and (:new? %) (seq at-trunk)
+                                          (not= (:edn-name %) (first (:edn at-trunk)))
                                           (not= (:key %) (content-key at-trunk)))
                                     owners)
                   owners (remove (set colliding) owners)
@@ -302,7 +308,7 @@
                              :else {:from :trunk})
                   problem (cond
                             (or (seq colliding)
-                                (and (> (count distinct-keys) 1) (some :new? owners)))
+                                (> (count (distinct (keep :edn-name owners))) 1))
                             :id-collision
                             (> (count distinct-keys) 1) :workspace-conflict)
                   ;; Your own copy always wins for you. Otherwise, in a

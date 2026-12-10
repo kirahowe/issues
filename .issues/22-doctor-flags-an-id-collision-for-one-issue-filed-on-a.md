@@ -22,11 +22,13 @@ content reads as a collision.
 
 ## Acceptance criteria
 
-- [ ] Two workspaces that inherited the same not-yet-on-trunk issue and changed
+- [x] Two workspaces that inherited the same not-yet-on-trunk issue and changed
   it differently get a workspace conflict, not an id collision
+  - Receipt: `an-issue-from-a-shared-branch-is-one-issue` in test/issues/workspace_test.clj, with the #23 fix to `resolve-ids`
 - [ ] A workspace that inherited such an issue unchanged is not counted as
   having changed it
 
 ## Log
 
 - 2026-12-09: filed while closing out #18 and #21.
+- 2026-12-10: The #23 fix covers the first criterion. The second needs each copy compared against the history it shares with the other copies, not just its fork from trunk, so an inherited issue it left alone does not count as changed. Until then that case is a conflict warning, not a doctor error. Moved to ready.
