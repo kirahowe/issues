@@ -73,3 +73,4 @@ project's root and gets this for free once the CLI resolves it.
   mtime would have let relay's old workspaces win. Commits kksvtrxm,
   ktrkqpok, zvnxwrko. The copy of the skill installed under
   ~/.claude-kira/skills is separate (see #5) and was not updated.
+- 2026-12-10 approved: Approved; the false id collision after a late fork is tracked in #23

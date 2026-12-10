@@ -33,3 +33,4 @@ land, one directory holds two files with that id.
 - 2026-11-19 Built with workspace-aware ids (#16). References move only
   in issues the renumbering copy changed, or everywhere in a lone
   checkout; the rest are listed for a person to check.
+- 2026-12-10 approved: Approved; the false id collision after a late fork is tracked in #23

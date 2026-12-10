@@ -1,10 +1,10 @@
 {:id 16
  :title "Show an issue's status the same in every workspace"
- :status :review
+ :status :done
  :type :feature
  :priority :p1
  :created "2026-10-25"
- :updated "2026-11-19"
+ :updated "2026-12-10"
  :tags #{}
  :blocked-by #{}
  :related #{}
