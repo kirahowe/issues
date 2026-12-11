@@ -25,6 +25,62 @@
     (when (seq from)
       (take-while #(not (re-find #"^#{1,2}\s" %)) (rest from)))))
 
+(def ^:private section-names ["Context" "Acceptance criteria" "Plan" "Log"])
+
+(defn- h2-sections
+  "TEXT split at its `## ` headings into `[{:name s :lines [s]}]`, in file
+  order. The lines before the first heading belong to a section named nil."
+  [text]
+  (->> (str/split-lines (or text ""))
+       (reduce (fn [acc line]
+                 (if-let [[_ heading] (re-matches #"(?i)^##\s+(.*?)\s*$" line)]
+                   (conj acc {:name heading :lines []})
+                   (update-in acc [(dec (count acc)) :lines] conj line)))
+               [{:name nil :lines []}])))
+
+(defn- receipted-items
+  "The text of each checklist item in LINES that has a nested receipt line."
+  [lines]
+  (first
+   (reduce (fn [[found item] line]
+             (let [[_ _ item-text] (re-matches item-pattern line)]
+               (cond
+                 item-text [found (str/trim item-text)]
+                 (and item (re-matches receipt-pattern line)) [(conj found item) nil]
+                 (re-find #"^\s+\S" line) [found item]
+                 :else [found nil])))
+           [[] nil]
+           lines)))
+
+(defn structure
+  "Problems in the layout of TEXT (details markdown) as
+  `[{:kind k :severity s :msg s}]`, empty when it is sound.
+
+  Errors: `:duplicate-section` (a Context, Acceptance criteria, Plan or Log
+  heading more than once) and `:criteria-outside-section` (a checklist item
+  with a nested receipt outside Acceptance criteria). Warning:
+  `:section-order` (the sections present are not in template order). A
+  missing section is not a problem here; `parse` tells missing criteria."
+  [text]
+  (let [groups (h2-sections text)
+        canonical (fn [g] (some #(when (.equalsIgnoreCase ^String % (str (:name g))) %)
+                                section-names))
+        named (keep canonical groups)
+        dups (for [[name n] (frequencies named) :when (> n 1)]
+               {:kind :duplicate-section :severity :error
+                :msg (str n " ## " name " sections; merge them into one")})
+        strays (for [g groups
+                     :when (not= "Acceptance criteria" (canonical g))
+                     item (receipted-items (:lines g))]
+                 {:kind :criteria-outside-section :severity :error
+                  :msg (str "criterion outside ## Acceptance criteria: " item)})
+        present (distinct named)
+        order (when (not= present (filter (set present) section-names))
+                [{:kind :section-order :severity :warning
+                  :msg (str "sections out of order; expected "
+                            (str/join ", " section-names))}])]
+    (vec (concat dups strays order))))
+
 (defn parse
   "The acceptance criteria in TEXT (details markdown) as
   `[{:text s :checked? bool :receipts [s]}]`, or nil when TEXT has no
@@ -71,10 +127,13 @@
 (defn gaps
   "Why the issue whose details are TEXT is not ready for review, as a
   vector of human-readable strings; empty when every criterion is checked
-  and has a receipt."
+  and has a receipt. A structure error (see `structure`) is reported alone,
+  since the criteria parsed from a malformed file cannot be trusted."
   [text]
-  (let [criteria (parse text)]
+  (let [criteria (parse text)
+        errors (filter #(= :error (:severity %)) (structure text))]
     (cond
+      (seq errors) (mapv :msg errors)
       (nil? text) ["no details file with acceptance criteria"]
       (nil? criteria) ["no ## Acceptance criteria section"]
       (empty? criteria) ["no acceptance criteria listed"]
@@ -83,3 +142,8 @@
                     (str "unchecked: " (:text c)))
                   (for [c criteria :when (and (:checked? c) (empty? (:receipts c)))]
                     (str "no receipt: " (:text c))))))))
+
+(defn listed?
+  "True when TEXT lists at least one acceptance criterion."
+  [text]
+  (boolean (seq (parse text))))

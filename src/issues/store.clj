@@ -6,6 +6,7 @@
   a `java.nio.file.Path`."
   (:require [babashka.fs :as fs]
             [clojure.string :as str]
+            [issues.criteria :as criteria]
             [issues.issue :as issue]
             [issues.query :as query]))
 
@@ -246,8 +247,9 @@
   "Cross-issue problems over ISSUES: duplicate ids, `:blocked-by` and
   `:parts` ids that don't resolve to any issue in ISSUES, part cycles,
   epics in review or done with parts still open, and issues whose
-  `:details` file is missing. Pure except for that last file-existence
-  check."
+  `:details` file is missing, plus the details structure problems of
+  `issues.criteria/structure` and a `:no-criteria` warning for ready and
+  in-progress issues that list none. Reads each issue's details file."
   [issues]
   (let [by-id (frequencies (map :id issues))
         dup-ids (->> by-id (filter #(> (val %) 1)) keys sort)
@@ -290,9 +292,22 @@
                          (not (get-in issue [:trunk-text :md]))
                          (not (fs/exists? (details-path issue))))]
           {:kind :missing-details :severity :warning :id (:id issue)
-           :msg (str "issue " (:id issue) " links to missing details file " (:details issue))})]
+           :msg (str "issue " (:id issue) " links to missing details file " (:details issue))})
+        details-problems
+        (for [issue issues
+              :let [text (read-details issue)
+                    structure (criteria/structure text)]
+              problem (concat structure
+                              (when (and (contains? #{:ready :in-progress} (:status issue))
+                                         (not-any? #(= :error (:severity %)) structure)
+                                         (not (criteria/listed? text)))
+                                [{:kind :no-criteria :severity :warning
+                                  :msg "no acceptance criteria listed"}]))]
+          (-> problem
+              (assoc :id (:id issue))
+              (update :msg #(str "issue " (:id issue) ": " %))))]
     (vec (concat dup-problems dangling-problems dangling-part-problems cycle-problems
-                 open-parts-problems missing-details-problems))))
+                 open-parts-problems missing-details-problems details-problems))))
 
 (def index-marker
   "The first line of a generated `README.md`, used to detect ownership."

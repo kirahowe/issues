@@ -34,6 +34,14 @@
        (finally
          (fs/delete-tree ~sym)))))
 
+(defn add-criterion!
+  "Give issue N in the `.issues` directory DIR a details file with one
+  unchecked acceptance criterion, so it can be made ready or started."
+  [dir n]
+  (let [issue (store/ensure-details! (store/find-issue dir n))]
+    (spit (store/details-path issue)
+          (str "# " (:title issue) "\n\n## Acceptance criteria\n\n- [ ] It works\n"))))
+
 (defn git!
   "Run git ARGS in DIR with a throwaway identity and no hooks or signing,
   throwing on failure. Returns stdout."
@@ -56,7 +64,8 @@
     (git! main "init" "-q" "-b" "main")
     (project/init! main {:id "proj"})
     (doseq [t titles]
-      (store/create! (str (fs/path main ".issues")) {:title t} "2026-11-01"))
+      (let [created (store/create! (str (fs/path main ".issues")) {:title t} "2026-11-01")]
+        (add-criterion! (str (fs/path main ".issues")) (:id created))))
     (git! main "add" "-A")
     (git! main "commit" "-q" "-m" "Start")
     (git! main "worktree" "add" "-q" "-b" "w" w)

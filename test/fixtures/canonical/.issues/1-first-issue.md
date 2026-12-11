@@ -4,7 +4,7 @@
 
 ## Acceptance criteria
 
-- [ ] 
+- [ ] It works
 
 ## Plan
 

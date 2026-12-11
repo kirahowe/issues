@@ -183,6 +183,8 @@
     "                                review needs every acceptance criterion checked"
     "                                with a receipt, and every part of an epic"
     "                                finished; --force skips that"
+    "                                ready and start need at least one criterion listed;"
+    "                                --force skips that too"
     "  approve | changes | reject <id> [--note text]"
     "                                Kira's verdict, as in tui: done, back to ready"
     "                                (a note is required), or dropped"
@@ -346,6 +348,22 @@
                                          open-parts))))
                    "Pass --force to skip this check."))))))
 
+(defn- check-has-criteria!
+  "Fail unless issue N lists at least one acceptance criterion, so criteria
+  get written while the issue is shaped and not patched on at hand-off.
+  `--force` skips the check."
+  [scope n opts]
+  (when-not (:force opts)
+    (let [found (live-issue scope n)
+          text (store/read-details found)]
+      (when-not (criteria/listed? text)
+        (fail (str (issue/ref-string (:id scope) n) " has no acceptance criteria:\n"
+                   (str/join (map #(str "  " (:msg %) "\n")
+                                  (filter #(= :error (:severity %)) (criteria/structure text))))
+                   "Add them under `## Acceptance criteria` in "
+                   (or (store/details-path found) (str "its details (`issues details " n "`)"))
+                   " first.\nPass --force to skip this check."))))))
+
 (defn- qualify-refs
   "Rewrite each bare id in the comma-separated VALUE as a reference into
   PROJECT, so `related 6` links this project's #6."
@@ -360,8 +378,11 @@
         scope (resolve-scope opts)
         _ (when (nil? value) (fail "set: usage is `issues set <id> <field> <value>`"))
         value (cond->> value (= :related field) (qualify-refs (:id scope)))]
-    (when (and (= :status field) (= :review (:value (issue/coerce-field field value))))
-      (check-reviewable! scope id opts))
+    (when (= :status field)
+      (case (:value (issue/coerce-field field value))
+        :review (check-reviewable! scope id opts)
+        (:ready :in-progress) (check-has-criteria! scope id opts)
+        nil))
     (set-field! scope id field value opts)))
 
 (defn- check-claimable!
@@ -403,7 +424,10 @@
   (fn [{:keys [opts]}]
     (let [scope (resolve-scope opts)
           n (:id opts)]
-      (when (= "review" status) (check-reviewable! scope n opts))
+      (case status
+        "review" (check-reviewable! scope n opts)
+        "in-progress" (check-has-criteria! scope n opts)
+        nil)
       (if (= "in-progress" status)
         (do (check-claimable! scope n opts)
             (take-over! scope n opts)
@@ -704,13 +728,14 @@
   {:here {:coerce :boolean :desc "Write this copy of an issue working copies disagree on"}})
 
 (def ^:private force-spec
-  (merge write-spec {:force {:coerce :boolean :desc "Skip the receipt and parts check"}}))
+  (merge write-spec {:force {:coerce :boolean
+                             :desc "Skip the receipt, parts and criteria checks"}}))
 
 (def ^:private start-spec
   (merge write-spec
          {:force {:coerce :boolean
-                  :desc (str "Start an issue already in progress, "
-                             "or take one over from another workspace")}}))
+                  :desc (str "Start an issue with no acceptance criteria or already in "
+                             "progress, or take one over from another workspace")}}))
 
 (def ^:private note-spec
   {:note {:coerce :string :ref "<text>" :desc "A line for the details log"}})

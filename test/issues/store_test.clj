@@ -205,7 +205,7 @@
       (doseq [s [:review :done]]
         (is (= [{:kind :epic-open-parts :severity :warning :open [2]}]
                (map #(select-keys % [:kind :severity :open])
-                    (remove #(= :dangling-part (:kind %)) (problems s :in-progress)))))))
+                    (filter #(= :epic-open-parts (:kind %)) (problems s :in-progress)))))))
     (testing "finished or dropped parts, and epics still being worked, are fine"
       (is (empty? (filter #(= :epic-open-parts (:kind %)) (problems :done :done))))
       (is (empty? (filter #(= :epic-open-parts (:kind %)) (problems :in-progress :ready)))))))

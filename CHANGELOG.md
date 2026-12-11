@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `set <id> status ready` and `start` refuse an issue with no acceptance
+  criteria; `--force` skips that. Inbox issues may still have none.
+- `doctor` reports `duplicate-section` and `criteria-outside-section` as
+  errors, and `no-criteria` and `section-order` as warnings.
+- `review` reports a second `## Acceptance criteria` section instead of
+  "no acceptance criteria listed" (#2).
+
 ## 0.1.0 (2026-12-10)
 
 The first tagged release, for installing through `kirahowe/tap`. Early

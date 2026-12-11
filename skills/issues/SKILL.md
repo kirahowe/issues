@@ -82,6 +82,15 @@ for dependencies. `next` is the actionable-work selector.
    Prefer this to `issues edit`, which launches an interactive editor.
    Set justified metadata with `issues set 12 type bug`,
    `issues set 12 priority p1`, or `issues set 12 tags 'cli,ux'`.
+   Write the criteria before you move the issue on: `issues set 12 status
+   ready` and `issues start 12` refuse an issue with no acceptance criteria
+   (an inbox request may have none). Pass `--force` only when the user has
+   agreed.
+   Put every criterion in the one `## Acceptance criteria` section the
+   template already has. Do not append a second section, and keep
+   checklist items with receipts out of Plan and Log. `doctor` reports a
+   duplicate section and stray criteria as errors, and ready or
+   in-progress issues with no criteria as `no-criteria` warnings.
    Move to `ready` with `issues set 12 status ready` when sufficiently clear.
 3. **Implement authorized work.** Inspect the selected issue and its blockers,
    then `issues start 12`. `next` only recommends; it does not claim work.
@@ -129,7 +138,8 @@ for dependencies. `next` is the actionable-work selector.
 
    Add results and remaining limitations to the Log, then run
    `issues doctor --json` for the target project and resolve problems the
-   work introduced. `issues review 12` refuses while any criterion is
+   work introduced. `issues review 12` refuses while the details have a
+   duplicate section or a stray criterion, or while any criterion is
    unchecked, lacks a receipt, or there are no criteria at all, and lists
    the gaps. Fix them; use `--force` only when the user has agreed to a
    partial hand-off, and say in the Log what is missing and why. Keep

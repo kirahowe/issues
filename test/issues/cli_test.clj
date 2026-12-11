@@ -157,6 +157,7 @@
           criteria! #(spit details (str "# First issue\n\n## Acceptance criteria\n\n" %
                                         "\n## Log\n"))]
       (testing "the template's empty checklist is not enough"
+        (spit details (issue/details-template {:title "First issue"}))
         (let [{:keys [exit data]} (run tmp "review" "1")]
           (is (= 1 exit))
           (is (str/includes? data "canon#1 is not ready for review"))
@@ -235,6 +236,67 @@
       (is (= 2 exit))
       (is (some #(= :duplicate-id (:kind %)) (:problems data)))
       (is (every? #(= "canon" (:project %)) (:problems data))))))
+
+(deftest doctor-checks-details-structure
+  (test-util/with-temp [tmp "canonical"]
+    (let [details (str (fs/path (issues-dir tmp) "1-first-issue.md"))
+          kinds (fn [] (into {} (comp (remove #(= :index-stale (:kind %)))
+                                     (map (juxt :kind :severity)))
+                       (:problems (:data (run tmp "doctor")))))]
+      (testing "a duplicate section and a stray criterion are errors"
+        (spit details (str (issue/details-template {:title "First issue"})
+                           "\n## Acceptance criteria\n\n- [x] It works\n  - Receipt: ok\n"
+                           "\n## Notes\n\n- [x] Also\n  - Receipt: ok\n"))
+        (is (= 2 (:exit (run tmp "doctor"))))
+        (is (= {:duplicate-section :error :criteria-outside-section :error} (kinds))))
+      (testing "a ready or in-progress issue with no criteria is a warning"
+        (spit details (issue/details-template {:title "First issue"}))
+        (is (= {:no-criteria :warning} (kinds)))
+        (is (= 0 (:exit (run tmp "doctor")))))
+      (testing "an inbox issue with none is fine"
+        (store/update! (issues-dir tmp) 1 #(assoc % :status :inbox))
+        (is (= {} (kinds)))))))
+
+(deftest ready-and-start-need-criteria
+  (test-util/with-temp [tmp nil]
+    (run tmp "init" "--id" "gate")
+    (run tmp "add" "Bare")
+    (testing "an inbox request needs none"
+      (is (= :inbox (:status (store/find-issue (issues-dir tmp) 1)))))
+    (testing "ready and start refuse an issue with no criteria"
+      (doseq [args [["set" "1" "status" "ready"] ["start" "1"]]]
+        (let [{:keys [exit data]} (apply run tmp args)]
+          (is (= 1 exit))
+          (is (str/includes? data "gate#1 has no acceptance criteria"))
+          (is (str/includes? data "--force"))))
+      (is (= :inbox (:status (store/find-issue (issues-dir tmp) 1)))))
+    (testing "the template's empty checklist does not count"
+      (run tmp "details" "1")
+      (is (= 1 (:exit (run tmp "set" "1" "status" "ready")))))
+    (testing "a duplicate section is named in the refusal"
+      (let [details (str (fs/path (issues-dir tmp)
+                                  (:details (store/find-issue (issues-dir tmp) 1))))]
+        (spit details (str (slurp details) "\n## Acceptance criteria\n\n- [ ] A\n"))
+        (is (str/includes? (:data (run tmp "start" "1"))
+                           "2 ## Acceptance criteria sections"))))
+    (testing "--force overrides"
+      (is (= :ready (:status (:data (run tmp "set" "1" "status" "ready" "--force")))))
+      (is (= :in-progress (:status (:data (run tmp "start" "1" "--force"))))))
+    (testing "with a criterion listed, both go through"
+      (run tmp "add" "Shaped")
+      (test-util/add-criterion! (issues-dir tmp) 2)
+      (is (= :ready (:status (:data (run tmp "set" "2" "status" "ready")))))
+      (is (= :in-progress (:status (:data (run tmp "start" "2"))))))))
+
+(deftest review-reports-a-second-criteria-section
+  (test-util/with-temp [tmp "canonical"]
+    (let [details (str (fs/path (issues-dir tmp) "1-first-issue.md"))]
+      (spit details (str (slurp details)
+                         "\n## Acceptance criteria\n\n- [x] It works\n  - Receipt: tested\n"))
+      (let [{:keys [exit data]} (run tmp "review" "1")]
+        (is (= 1 exit))
+        (is (str/includes? data "2 ## Acceptance criteria sections; merge them into one"))
+        (is (not (str/includes? data "no acceptance criteria listed")))))))
 
 (deftest json-output-parses
   (test-util/with-temp [tmp "canonical"]
@@ -364,6 +426,7 @@
 (deftest epic-show-and-list
   (test-util/with-temp [tmp nil]
     (epic-project! tmp)
+    (test-util/add-criterion! (issues-dir tmp) 2)
     (run tmp "start" "2")
     (run tmp "done" "3")
     (run tmp "drop" "4")
@@ -394,6 +457,7 @@
     (is (= 1 (:exit (run tmp "set" "1" "status" "review"))))
     (is (= :review (:status (:data (run tmp "review" "1" "--force")))))
     (doseq [n ["2" "3" "4"]] (run tmp "done" n))
+    (test-util/add-criterion! (issues-dir tmp) 1)
     (run tmp "set" "1" "status" "in-progress")
     (let [details (str (fs/path (issues-dir tmp) "1-epic.md"))]
       (run tmp "details" "1")

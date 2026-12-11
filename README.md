@@ -132,7 +132,13 @@ The lifecycle is `inbox` (raw request) → `ready` (fleshed out) →
 item under its details' `## Acceptance criteria` is checked off with at
 least one nested `- Receipt:` line, the evidence for the claim (a command
 and its result, a commit, a test). `issues review` lists what's missing,
-and `--force` skips the check. Issue edits ride along with the code in
+and `--force` skips the check. `set status ready` and `start` likewise refuse
+an issue with no criteria listed (`--force` skips that too); an `inbox`
+request may still have none. `doctor` errors on a repeated Context, Acceptance
+criteria, Plan or Log section (`duplicate-section`) and on a checklist item
+with a receipt outside the criteria section (`criteria-outside-section`), and
+warns on a ready or in-progress issue with no criteria (`no-criteria`) or
+sections out of order (`section-order`). Issue edits ride along with the code in
 the same commits, so an issue's history is the repo's history.
 
 **Epics.** An issue with a non-empty `:parts` set is an epic: there is no
