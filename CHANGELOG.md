@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `ac <id>` lists an issue's acceptance criteria, numbered. `ac add`,
+  `ac check <id> <n> --receipt <evidence>` (repeatable) and `ac uncheck`
+  edit only the criteria section, and refuse a details file with structure
+  errors (#5). `uncheck` keeps the receipts.
 - `add --body-file <file|->` writes and links the details file in the same
   command, adding the title and any missing standard section. It refuses a
   duplicate section, a `#` heading, or text before the first `##`, and

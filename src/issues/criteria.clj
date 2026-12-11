@@ -17,14 +17,17 @@
 (def ^:private item-pattern #"^[-*] \[([ xX])\]\s*(.*)$")
 (def ^:private receipt-pattern #"(?i)^\s+[-*]\s+receipts?:\s*(.*)$")
 
-(defn- section
-  "The lines under the `## Acceptance criteria` heading of TEXT, up to the
-  next heading of level one or two, or nil when TEXT has no such section."
-  [text]
+(defn- section-range
+  "The line indexes `[from to)` of the lines under the `## Acceptance
+  criteria` heading of LINES, up to the next heading of level one or two, or
+  nil when LINES has no such heading."
+  [lines]
   (let [heading? #(re-matches #"(?i)^##\s+acceptance criteria\s*$" %)
-        from (drop-while (complement heading?) (str/split-lines (or text "")))]
-    (when (seq from)
-      (take-while #(not (re-find #"^#{1,2}\s" %)) (rest from)))))
+        h (first (keep-indexed #(when (heading? %2) %1) lines))]
+    (when h
+      [(inc h) (or (first (keep-indexed #(when (and (> %1 h) (re-find #"^#{1,2}\s" %2)) %1)
+                                        lines))
+                   (count lines))])))
 
 (defn- h2-sections
   "TEXT split at its `## ` headings into `[{:name s :lines [s]}]`, in file
@@ -89,40 +92,53 @@
                             (str/join ", " section-names))}])]
     (vec (concat dups strays order))))
 
+(defn- items
+  "The items `parse` returns, each also with `:start` and `:end`, the
+  half-open range of TEXT's line indexes holding the item, its wrapped
+  text and its receipts. Nil when TEXT has no acceptance criteria section."
+  [text]
+  (let [lines (vec (str/split-lines (or text "")))]
+    (when-let [[from to] (section-range lines)]
+      (->> (map-indexed (fn [i line] [(+ from i) line]) (subvec lines from to))
+           ;; IN is where an indented plain line belongs: :text after an item
+           ;; line, :receipt after a receipt line, which it continues.
+           (reduce (fn [[items in] [i line]]
+                     (let [last-at (dec (count items))
+                           receipt (second (re-matches receipt-pattern line))
+                           reach #(assoc-in % [last-at :end] (inc i))]
+                       (if-let [[_ mark item-text] (re-matches item-pattern line)]
+                         [(conj items {:text (str/trim item-text)
+                                       :checked? (not= " " mark)
+                                       :receipts []
+                                       :start i :end (inc i)})
+                          :text]
+                         (cond
+                           (or (empty? items) (not (re-find #"^\s+\S" line))) [items nil]
+                           receipt [(-> items reach
+                                        (update-in [last-at :receipts] conj (str/trim receipt)))
+                                    :receipt]
+                           (= :receipt in)
+                           [(-> items reach
+                                (update-in [last-at :receipts]
+                                           #(conj (pop %) (str (peek %) " " (str/trim line)))))
+                            :receipt]
+                           (= :text in)
+                           [(-> items reach (update-in [last-at :text] str " " (str/trim line)))
+                            :text]
+                           :else [items in]))))
+                   [[] nil])
+           first
+           (map (fn [c] (update c :receipts #(filterv (complement str/blank?) (map str/trim %)))))
+           (remove #(str/blank? (:text %)))
+           vec))))
+
 (defn parse
   "The acceptance criteria in TEXT (details markdown) as
   `[{:text s :checked? bool :receipts [s]}]`, or nil when TEXT has no
   acceptance criteria section. Items with no text (the empty `- [ ]` the
   details template starts with) are skipped, as are blank receipts."
   [text]
-  (when-let [lines (section text)]
-    (->> lines
-         ;; IN is where an indented plain line belongs: :text after an item
-         ;; line, :receipt after a receipt line, which it continues.
-         (reduce (fn [[items in] line]
-                   (let [last-at (dec (count items))
-                         receipt (second (re-matches receipt-pattern line))]
-                     (if-let [[_ mark item-text] (re-matches item-pattern line)]
-                       [(conj items {:text (str/trim item-text)
-                                     :checked? (not= " " mark)
-                                     :receipts []})
-                        :text]
-                       (cond
-                         (or (empty? items) (not (re-find #"^\s+\S" line))) [items nil]
-                         receipt [(update-in items [last-at :receipts] conj (str/trim receipt))
-                                  :receipt]
-                         (= :receipt in)
-                         [(update-in items [last-at :receipts]
-                                     #(conj (pop %) (str (peek %) " " (str/trim line))))
-                          :receipt]
-                         (= :text in)
-                         [(update-in items [last-at :text] str " " (str/trim line)) :text]
-                         :else [items in]))))
-                 [[] nil])
-         first
-         (map (fn [c] (update c :receipts #(filterv (complement str/blank?) (map str/trim %)))))
-         (remove #(str/blank? (:text %)))
-         vec)))
+  (some->> (items text) (mapv #(select-keys % [:text :checked? :receipts]))))
 
 (defn summary
   "Counts over CRITERIA (from `parse`): `:total`, `:checked`, and
@@ -213,3 +229,57 @@
                      (str "## " name "\n"
                           (when (seq lines) (str "\n" (str/join "\n" lines) "\n"))))]
         {:text (str "# " title "\n\n" (str/join "\n" (map render (concat filled extra))))}))))
+
+(defn item-spans
+  "Where each criterion `parse` returns sits in TEXT, in the same order, as
+  `[{:start i :end j}]`: line indexes, `j` exclusive, covering the item
+  line, its wrapped text and its receipts. Nil when TEXT has no criteria
+  section."
+  [text]
+  (some->> (items text) (mapv #(select-keys % [:start :end]))))
+
+(defn- edit-lines
+  "TEXT with its lines (split so that joining restores them exactly)
+  replaced by F's result."
+  [text f]
+  (str/join "\n" (f (vec (str/split text #"\n" -1)))))
+
+(defn set-checked
+  "TEXT with criterion N (1-based, as numbered by `parse`) checked or
+  unchecked per CHECKED?, and RECEIPTS added as nested receipt lines after
+  it. Receipts already there stay. Everything else is untouched."
+  [text n checked? receipts]
+  (let [{:keys [start end]} (nth (item-spans text) (dec n))]
+    (edit-lines
+     text
+     (fn [ls]
+       (vec (concat (subvec ls 0 start)
+                    [(str/replace (ls start) #"^([-*] \[)[ xX]" (str "$1" (if checked? "x" " ")))]
+                    (subvec ls (inc start) end)
+                    (map #(str "  - Receipt: " %) receipts)
+                    (subvec ls end)))))))
+
+(defn add-criterion
+  "TEXT with the unchecked criterion S added at the end of its Acceptance
+  criteria section. The template's empty `- [ ]` is replaced when it is the
+  only item. Without a section, one is added before Plan or Log, else at
+  the end."
+  [text s]
+  (let [item (str "- [ ] " s)]
+    (edit-lines
+     text
+     (fn [ls]
+       (if-let [[from to] (section-range ls)]
+         (let [stub-at (when (empty? (parse text))
+                         (first (filter #(stub? (ls %)) (range from to))))
+               last-at (last (remove #(str/blank? (ls %)) (range from to)))]
+           (cond
+             stub-at (assoc ls stub-at item)
+             last-at (vec (concat (subvec ls 0 (inc last-at)) [item] (subvec ls (inc last-at))))
+             :else (vec (concat (subvec ls 0 from) ["" item ""] (subvec ls to)))))
+         (let [heading "## Acceptance criteria"
+               before (first (keep-indexed
+                              #(when (re-matches #"(?i)^##\s+(plan|log)\s*$" %2) %1) ls))]
+           (if before
+             (vec (concat (subvec ls 0 before) [heading "" item ""] (subvec ls before)))
+             (into (if (= "" (peek ls)) (pop ls) ls) ["" heading "" item ""]))))))))

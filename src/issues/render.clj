@@ -130,6 +130,15 @@
          (when-let [text (:details-text issue)]
            (str "\n" text)))))
 
+(defmethod human :criteria [{:keys [data]}]
+  (if (empty? (:criteria data))
+    (str (:ref data) " has no acceptance criteria\n")
+    (str (:ref data) "  acceptance criteria\n"
+         (str/join
+          (for [{:keys [n text checked receipts]} (:criteria data)]
+            (str (format "%3d. [%s] %s\n" n (if checked "x" " ") text)
+                 (str/join (map #(str "       Receipt: " % "\n") receipts))))))))
+
 (defmethod human :updated [{:keys [data]}]
   (str (or (:ref data) (:id data)) "  " (status-cell data) "  " (:title data) "\n"))
 

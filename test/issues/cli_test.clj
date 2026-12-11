@@ -586,3 +586,93 @@
            (:tags (:data (run tmp "tags")))))
     (is (= ["cd" "cli" "evals"] (map :tag (:tags (:data (run tmp "tags" "--closed"))))))
     (is (str/includes? (render/emit (cli/run ["--dir" tmp "tags"]) :human) "evals"))))
+
+(defn- details-file [tmp n]
+  (str (fs/path (issues-dir tmp) (:details (store/find-issue (issues-dir tmp) n)))))
+
+(deftest ac-lists-criteria
+  (test-util/with-temp [tmp "canonical"]
+    (spit (details-file tmp 1)
+          (str "# First issue\n\n## Acceptance criteria\n\n- [x] Parses input\n"
+               "  - Receipt: `bb test` passed\n- [ ] Prints output\n"))
+    (is (= {:ref "canon#1"
+            :criteria [{:n 1 :text "Parses input" :checked true :receipts ["`bb test` passed"]}
+                       {:n 2 :text "Prints output" :checked false :receipts []}]}
+           (:data (run tmp "ac" "1"))))
+    (let [out (render/emit (cli/run ["--dir" tmp "--json" "ac" "1"]) :json)]
+      (is (= 2 (count (get (json/parse-string out) "criteria")))))
+    (let [text (render/emit (cli/run ["--dir" tmp "ac" "1"]) :human)]
+      (is (str/includes? text "  1. [x] Parses input\n       Receipt: `bb test` passed\n"))
+      (is (str/includes? text "  2. [ ] Prints output\n")))))
+
+(deftest ac-add-appends-and-creates-details
+  (test-util/with-temp [tmp "canonical"]
+    (testing "an issue with no details file gets one, without the stub"
+      (is (nil? (:details (store/find-issue (issues-dir tmp) 2))))
+      (let [{:keys [exit data]} (run tmp "ac" "add" "2" "Does the thing")]
+        (is (= 0 exit))
+        (is (= ["Does the thing"] (map :text (:criteria data)))))
+      (is (str/includes? (slurp (details-file tmp 2))
+                         "## Acceptance criteria\n\n- [ ] Does the thing\n\n## Plan")))
+    (testing "later criteria follow the last one"
+      (run tmp "ac" "add" "2" "Does another")
+      (is (= ["Does the thing" "Does another"]
+             (map :text (:criteria (:data (run tmp "ac" "2")))))))
+    (testing "text is required"
+      (is (= 1 (:exit (run tmp "ac" "add" "2" "  ")))))))
+
+(deftest ac-check-and-uncheck
+  (test-util/with-temp [tmp "canonical"]
+    (let [details (details-file tmp 1)]
+      (spit details (str "# First issue\n\n## Acceptance criteria\n\n- [ ] Parses input\n"
+                         "- [ ] Prints output\n\n## Log\n"))
+      (testing "a receipt is required"
+        (is (= 1 (:exit (run tmp "ac" "check" "1" "1"))))
+        (is (str/includes? (slurp details) "- [ ] Parses input")))
+      (testing "two receipts, and review then passes"
+        (is (= 0 (:exit (run tmp "ac" "check" "1" "1" "--receipt" "`bb test` passed"
+                             "--receipt" "src/a.clj:10"))))
+        (is (= 0 (:exit (run tmp "ac" "check" "1" "2" "--receipt" "ran it"))))
+        (is (= (str "# First issue\n\n## Acceptance criteria\n\n- [x] Parses input\n"
+                    "  - Receipt: `bb test` passed\n  - Receipt: src/a.clj:10\n"
+                    "- [x] Prints output\n  - Receipt: ran it\n\n## Log\n")
+               (slurp details)))
+        (is (= :review (:status (:data (run tmp "review" "1"))))))
+      (testing "checking a checked item adds receipts"
+        (run tmp "ac" "check" "1" "2" "--receipt" "and again")
+        (is (= ["ran it" "and again"] (:receipts (second (:criteria (:data (run tmp "ac" "1"))))))))
+      (testing "uncheck keeps the receipts and review then refuses"
+        (let [{:keys [data]} (run tmp "ac" "uncheck" "1" "2")]
+          (is (= {:n 2 :text "Prints output" :checked false :receipts ["ran it" "and again"]}
+                 (second (:criteria data)))))
+        (is (= 1 (:exit (run tmp "review" "1")))))
+      (testing "out of range"
+        (doseq [n ["0" "3"]]
+          (let [before (slurp details)
+                {:keys [exit data]} (run tmp "ac" "check" "1" n "--receipt" "x")]
+            (is (= 1 exit))
+            (is (str/includes? data "has 2 criteria"))
+            (is (= before (slurp details))))))
+      (testing "no criteria section"
+        (spit details "# First issue\n\n## Log\n")
+        (let [{:keys [exit data]} (run tmp "ac" "uncheck" "1" "1")]
+          (is (= 1 exit))
+          (is (str/includes? data "issues ac add 1"))))
+      (testing "no details file"
+        (let [{:keys [exit data]} (run tmp "ac" "check" "2" "1" "--receipt" "x")]
+          (is (= 1 exit))
+          (is (str/includes? data "issues ac add 2")))))))
+
+(deftest ac-refuses-a-malformed-details-file
+  (test-util/with-temp [tmp "canonical"]
+    (let [details (details-file tmp 1)
+          text (str "# First issue\n\n## Acceptance criteria\n\n- [ ] A\n\n"
+                    "## Acceptance criteria\n\n- [ ] B\n")]
+      (spit details text)
+      (doseq [args [["ac" "add" "1" "C"]
+                    ["ac" "check" "1" "1" "--receipt" "x"]
+                    ["ac" "uncheck" "1" "1"]]]
+        (let [{:keys [exit data]} (apply run tmp args)]
+          (is (= 1 exit))
+          (is (str/includes? data "2 ## Acceptance criteria sections"))
+          (is (= text (slurp details))))))))

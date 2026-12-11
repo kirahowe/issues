@@ -101,3 +101,61 @@
     (is (= 1 (count (:errors (criteria/compose-details "T" "## Log\n\n## Log\n" nil)))))
     (is (:errors (criteria/compose-details "T" "# T\n" nil)))
     (is (:text (criteria/compose-details "T" "## Plan\n\n```sh\n# comment\n```\n" nil)))))
+
+(def editable
+  (str "# T\n\n## Context\n\nprose\n\n## Acceptance criteria\n\n"
+       "- [ ] Wrapped item\n"
+       "      continues here\n"
+       "- [x] Done already\n"
+       "  - Receipt: first,\n"
+       "    wrapped\n"
+       "- [ ] Last\n"
+       "\n## Plan\n\n- [ ] not a criterion\n"))
+
+(deftest item-spans
+  (is (= [{:start 8 :end 10} {:start 10 :end 13} {:start 13 :end 14}]
+         (criteria/item-spans editable)))
+  (is (= (count (criteria/parse editable)) (count (criteria/item-spans editable))))
+  (testing "the template's stub is not an item"
+    (is (= [] (criteria/item-spans (issue/details-template {:title "T"})))))
+  (is (nil? (criteria/item-spans "# T\n"))))
+
+(deftest set-checked
+  (let [checked (criteria/set-checked editable 1 true ["ran it" "saw it"])]
+    (is (= (str "- [x] Wrapped item\n      continues here\n"
+                "  - Receipt: ran it\n  - Receipt: saw it\n")
+           (subs checked (str/index-of checked "- [x] Wrapped")
+                 (str/index-of checked "- [x] Done"))))
+    (is (= [{:text "Wrapped item continues here" :checked? true :receipts ["ran it" "saw it"]}]
+           (take 1 (criteria/parse checked))))
+    (is (= (rest (criteria/parse editable)) (rest (criteria/parse checked)))
+        "other items are intact")
+    (is (str/ends-with? checked "- [ ] not a criterion\n")))
+  (testing "a checked item takes more receipts after its wrapped ones"
+    (let [more (criteria/set-checked editable 2 true ["another"])]
+      (is (= ["first, wrapped" "another"] (:receipts (second (criteria/parse more)))))
+      (is (= editable (str/replace more "  - Receipt: another\n" ""))
+          "only the receipt line was added")))
+  (testing "uncheck keeps receipts"
+    (let [un (criteria/set-checked editable 2 false nil)]
+      (is (= {:text "Done already" :checked? false :receipts ["first, wrapped"]}
+             (second (criteria/parse un))))
+      (is (= (str/replace editable "- [x] Done" "- [ ] Done") un)))))
+
+(deftest add-criterion
+  (testing "appends after the last item, before the next section"
+    (let [out (criteria/add-criterion editable "New one")]
+      (is (= (conj (criteria/parse editable) {:text "New one" :checked? false :receipts []})
+             (criteria/parse out)))
+      (is (str/includes? out "- [ ] Last\n- [ ] New one\n\n## Plan"))))
+  (testing "replaces the template's stub"
+    (is (= "# T\n\n## Context\n\n## Acceptance criteria\n\n- [ ] First\n\n## Plan\n\n## Log\n"
+           (criteria/add-criterion (issue/details-template {:title "T"}) "First"))))
+  (testing "an empty section"
+    (is (= "# T\n\n## Acceptance criteria\n\n- [ ] A\n\n## Plan\n"
+           (criteria/add-criterion "# T\n\n## Acceptance criteria\n\n## Plan\n" "A"))))
+  (testing "a missing section goes before Plan, or at the end"
+    (is (= "# T\n\n## Context\n\n## Acceptance criteria\n\n- [ ] A\n\n## Plan\n"
+           (criteria/add-criterion "# T\n\n## Context\n\n## Plan\n" "A")))
+    (is (= "# T\n\nsome text\n\n## Acceptance criteria\n\n- [ ] A\n"
+           (criteria/add-criterion "# T\n\nsome text\n" "A")))))

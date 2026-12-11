@@ -77,7 +77,8 @@ for dependencies. `next` is the actionable-work selector.
    the title and any of Context, Acceptance criteria, Plan and Log you
    left out, and refuses a body with a duplicate section, a `#` heading,
    or text before the first `##`, filing nothing. For a quick filing use
-   `--ac 'criterion'`, repeated, with or without `--body-file`.
+   `--ac 'criterion'`, repeated, with or without `--body-file`. Later,
+   `issues ac add 12 'criterion'` appends one to an existing issue.
    Record follow-ups when they are part of the requested tracking workflow;
    do not expand the implementation scope to tackle them automatically.
 2. **Clarify.** Read `show`. If the issue has no details file, or you are
@@ -85,8 +86,10 @@ for dependencies. `next` is the actionable-work selector.
    path (the last line of stdout; the section outline goes to stderr).
    Edit that Markdown in place, preserving existing context and the
    sections already there. This is the fallback for issues filed without
-   `--body-file` or `--ac`. Use Context, Acceptance criteria, Plan, and Log as
-   useful; record concrete success conditions and unresolved decisions.
+   `--body-file` or `--ac`. Add criteria with `issues ac add 12 'text'`
+   rather than by hand; it creates the details file if there is none.
+   Use Context, Acceptance criteria, Plan, and Log as useful; record
+   concrete success conditions and unresolved decisions.
    Write each acceptance criterion as a `- [ ]` item that a receipt can
    later prove, since `review` checks them.
    Prefer this to `issues edit`, which launches an interactive editor.
@@ -133,11 +136,19 @@ for dependencies. `next` is the actionable-work selector.
      session's transcript to show which session is on which issue, and a
      shell variable or function around `issues` can hide it.
 4. **Verify and hand back.** Check off each acceptance criterion you met
-   and put the evidence under it as one or more nested `- Receipt:` lines.
-   A receipt is something the user can check without redoing the work: the
-   command you ran and what it reported, a commit id, a test name, or a
-   `file:line`. Leave a criterion unchecked rather than check it without a
-   receipt. For example:
+   with its evidence: `issues ac 12` lists them, numbered, and
+   `issues ac check 12 1 --receipt 'bb test issues.cli-test passed, 23 tests'`
+   ticks criterion 1 and writes the receipt line. Repeat `--receipt` for
+   more evidence. `issues ac uncheck 12 1` unticks it and keeps its
+   receipts. A receipt is something the user can check without redoing the
+   work: the command you ran and what it reported, a commit id, a test
+   name, or a `file:line`. Leave a criterion unchecked rather than check it
+   without a receipt.
+
+   `ac` refuses, and writes nothing, when the details have a duplicate
+   section; fix that by hand first. Editing the Markdown yourself still
+   works, and is the fallback: tick the box and add nested `- Receipt:`
+   lines. For example:
 
    ```markdown
    - [x] Rejects an empty title

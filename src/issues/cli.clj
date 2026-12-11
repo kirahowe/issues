@@ -8,6 +8,7 @@
   (:require [babashka.cli :as cli]
             [babashka.fs :as fs]
             [babashka.process :as process]
+            [clojure.set :as set]
             [clojure.string :as str]
             [issues.analyze :as analyze]
             [issues.config :as config]
@@ -179,6 +180,11 @@
     "  show <id>                     Metadata plus details text"
     "  details <id>                  Create the details file if needed; print its path"
     "  edit <id>                     Open the details file in $EDITOR"
+    "  ac <id>                       List the acceptance criteria, numbered"
+    "  ac add <id> <text>            Add a criterion (creates the details file if needed)"
+    "  ac check <id> <n> --receipt <evidence>..."
+    "                                Tick criterion n and record its receipts"
+    "  ac uncheck <id> <n>           Untick it; its receipts stay"
     "  set <id> <field> <value>      status, type, priority, title, tags, blocked-by,"
     "                                parts, related (an issue with parts is an epic)"
     "  start | review | done | drop <id>"
@@ -326,6 +332,77 @@
            :notes [(str "sections: "
                         (str/join ", " (criteria/headings (slurp (store/details-path found))))
                         " (edit these in place)")])))
+
+(defn- criteria-data [scope issue text]
+  {:ref (:ref (with-ref scope issue))
+   :criteria (vec (map-indexed
+                   (fn [i c] (-> c (assoc :n (inc i)) (set/rename-keys {:checked? :checked})))
+                   (criteria/parse text)))})
+
+(defn- cmd-ac-list [{:keys [opts]}]
+  (when-not (:id opts) (fail "ac: an issue id is required"))
+  (let [scope (resolve-scope opts)
+        found (live-issue scope (:id opts))]
+    (ok :criteria (criteria-data scope found (store/read-details found)))))
+
+(defn- ac-edit!
+  "Apply F, from the details text and the issue's ref to the new text, to
+  issue N's details file, creating the file when CREATE? and it is
+  missing. Refuses before writing when the file has structure errors."
+  [opts create? f]
+  (let [scope (resolve-scope opts)
+        n (:id opts)
+        target (write-target! scope n opts)
+        ref (:ref (with-ref scope target))
+        text (or (store/read-details target)
+                 (when create? (issue/details-template target))
+                 (fail (str ref " has no details file, so no criteria; add one with "
+                            "`issues ac add " n " \"<criterion>\"`")))
+        errors (filter #(= :error (:severity %)) (criteria/structure text))
+        _ (when (seq errors)
+            (fail (str ref " has structure errors, so criteria were not edited. Fix them in "
+                       (or (store/details-path target) "its details file") ":\n"
+                       (str/join (map #(str "  " (:msg %) "\n") errors)))))
+        new-text (f text ref)
+        found (store/ensure-details! target text)]
+    (spit (store/details-path found) new-text)
+    (ok :criteria (criteria-data scope target new-text)
+        (concat (elsewhere-note (with-ref scope target))
+                (after-mutation! {:issues-dir (:dir found) :id (:id scope)})))))
+
+(defn- one-line [s]
+  (str/trim (str/replace s #"\s*\n\s*" " ")))
+
+(defn- cmd-ac-add [{:keys [opts]}]
+  (let [text (one-line (:text opts))]
+    (when (str/blank? text) (fail "ac add: criterion text is required"))
+    (ac-edit! opts true (fn [details _] (criteria/add-criterion details text)))))
+
+(defn- criterion-edit
+  "The F for `ac-edit!` that sets criterion (:n opts) checked or not,
+  adding RECEIPTS."
+  [opts checked? receipts]
+  (fn [details ref]
+    (let [found (criteria/parse details)
+          n (:n opts)]
+      (cond
+        (nil? found)
+        (fail (str ref " has no ## Acceptance criteria section; add one with "
+                   "`issues ac add " (:id opts) " \"<criterion>\"`"))
+        (not (<= 1 n (count found)))
+        (fail (str ref " has " (count found) " criteria, not " n
+                   "; see `issues ac " (:id opts) "`"))
+        :else (criteria/set-checked details n checked? receipts)))))
+
+(defn- cmd-ac-check [{:keys [opts]}]
+  (let [receipts (mapv one-line (:receipt opts))]
+    (when (or (empty? receipts) (some str/blank? receipts))
+      (fail (str "ac check: give the evidence with --receipt \"<evidence>\" (repeat it for more): "
+                 "a command and its result, or a file:line")))
+    (ac-edit! opts false (criterion-edit opts true receipts))))
+
+(defn- cmd-ac-uncheck [{:keys [opts]}]
+  (ac-edit! opts false (criterion-edit opts false nil)))
 
 (defn- editor-command
   []
@@ -776,6 +853,16 @@
     :spec {:closed {:coerce :boolean :desc "Include tags with no open issues"}}}
    (merge {:cmds ["show"] :fn cmd-show} id-arg)
    (merge {:cmds ["details"] :fn cmd-details :spec write-spec} id-arg)
+   (merge {:cmds ["ac" "add"] :fn cmd-ac-add :spec write-spec
+           :args->opts [:id :text] :coerce {:id :int :text :string} :require [:id :text]})
+   (merge {:cmds ["ac" "check"] :fn cmd-ac-check
+           :spec (merge write-spec
+                        {:receipt {:coerce [:string] :ref "<evidence>"
+                                   :desc "What shows the criterion is met; repeatable"}})
+           :args->opts [:id :n] :coerce {:id :int :n :int} :require [:id :n]})
+   (merge {:cmds ["ac" "uncheck"] :fn cmd-ac-uncheck :spec write-spec
+           :args->opts [:id :n] :coerce {:id :int :n :int} :require [:id :n]})
+   {:cmds ["ac"] :fn cmd-ac-list :args->opts [:id] :coerce {:id :int}}
    (merge {:cmds ["edit"] :fn cmd-edit :spec write-spec} id-arg)
    {:cmds ["set"] :fn cmd-set :args->opts [:id :field :value] :spec force-spec
     :coerce {:id :int :field :keyword :value :string} :require [:id :field]}

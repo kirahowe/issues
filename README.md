@@ -38,6 +38,8 @@ issues init                          # creates .issues/ (id defaults to the dir 
 issues add "Support age as a backend" # files an inbox request, one EDN file
 issues add "Add X" --body-file x.md   # also writes the details; `-` reads stdin
 issues add "Add X" --ac "Does A" --ac "Does B"   # details from criteria alone
+issues ac add 1 "Does C"             # add a criterion; `ac 1` lists them, numbered
+issues ac check 1 1 --receipt "bb test passed"   # tick criterion 1 with its receipt
 issues list                          # open issues, sorted by lifecycle then priority
 issues next                          # highest-priority unblocked ready issue
 issues start 1 && issues review 1    # move it along; `done`, `drop`, `block`, `unblock` too
@@ -133,7 +135,11 @@ The lifecycle is `inbox` (raw request) → `ready` (fleshed out) →
 `blocked` and `dropped` on the side. An issue reaches `review` only once every
 item under its details' `## Acceptance criteria` is checked off with at
 least one nested `- Receipt:` line, the evidence for the claim (a command
-and its result, a commit, a test). `issues review` lists what's missing,
+and its result, a commit, a test). `issues ac check <id> <n> --receipt
+<evidence>` ticks a criterion and writes its receipt lines (`ac uncheck`
+undoes it, keeping the receipts; `ac add` appends a criterion). They edit
+only that section and refuse a details file with structure errors.
+`issues review` lists what's missing,
 and `--force` skips the check. `set status ready` and `start` likewise refuse
 an issue with no criteria listed (`--force` skips that too); an `inbox`
 request may still have none. `doctor` errors on a repeated Context, Acceptance
