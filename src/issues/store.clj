@@ -185,17 +185,18 @@
 (defn ensure-details!
   "Ensure ISSUE has a details file: link one in (via `details-filename`) if
   it doesn't already have one, and create the file from
-  `issue/details-template` if it doesn't yet exist. Never overwrites an
-  existing details file or rewrites the issue file when nothing changed.
-  Returns the (possibly updated) issue."
-  [issue]
-  (let [issue (if (:details issue)
-                issue
-                (write-issue! (assoc issue :details (details-filename issue))))
-        path (details-path issue)]
-    (when-not (fs/exists? path)
-      (spit path (issue/details-template issue)))
-    issue))
+  TEXT (default `issue/details-template`) if it doesn't yet exist. Never
+  overwrites an existing details file or rewrites the issue file when
+  nothing changed. Returns the (possibly updated) issue."
+  ([issue] (ensure-details! issue (issue/details-template issue)))
+  ([issue text]
+   (let [issue (if (:details issue)
+                 issue
+                 (write-issue! (assoc issue :details (details-filename issue))))
+         path (details-path issue)]
+     (when-not (fs/exists? path)
+       (spit path text))
+     issue)))
 
 (defn read-details
   "The contents of ISSUE's details file, or nil when it has none or the

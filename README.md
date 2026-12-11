@@ -36,6 +36,8 @@ bb install          # runs `bbin install .`, publishing `issues` on your PATH
 cd ~/code/projects/myproject
 issues init                          # creates .issues/ (id defaults to the dir name)
 issues add "Support age as a backend" # files an inbox request, one EDN file
+issues add "Add X" --body-file x.md   # also writes the details; `-` reads stdin
+issues add "Add X" --ac "Does A" --ac "Does B"   # details from criteria alone
 issues list                          # open issues, sorted by lifecycle then priority
 issues next                          # highest-priority unblocked ready issue
 issues start 1 && issues review 1    # move it along; `done`, `drop`, `block`, `unblock` too

@@ -106,6 +106,59 @@
       (is (= "2-second-issue.md" (:details (store/find-issue (issues-dir tmp) 2))))
       (is (str/includes? (readme tmp) "(2-second-issue.md)")))))
 
+(defn- details-of [tmp n]
+  (slurp (str (fs/path (issues-dir tmp) (:details (store/find-issue (issues-dir tmp) n))))))
+
+(defn- add-with-stdin [tmp text & args]
+  (binding [*in* (clojure.lang.LineNumberingPushbackReader. (java.io.StringReader. text))]
+    (apply run tmp "add" args)))
+
+(deftest add-files-details-from-a-body
+  (test-util/with-temp [tmp nil]
+    (let [body (str (fs/path tmp "body.md"))]
+      (run tmp "init" "--id" "p")
+      (spit body "## Plan\n\nDo it.\n\n## Acceptance criteria\n\n- [ ] Works\n")
+      (let [{:keys [exit data]} (run tmp "add" "Filed in one go" "--body-file" body)]
+        (is (= 0 exit))
+        (is (= "1-filed-in-one-go.md" (:details data))))
+      (is (= (str "# Filed in one go\n\n## Context\n\n## Acceptance criteria\n\n- [ ] Works\n\n"
+                  "## Plan\n\nDo it.\n\n## Log\n")
+             (details-of tmp 1)))
+      (testing "stdin"
+        (is (= 0 (:exit (add-with-stdin tmp "## Context\n\nWhy.\n"
+                                        "From stdin" "--body-file" "-"))))
+        (is (str/includes? (details-of tmp 2)
+                           "# From stdin\n\n## Context\n\nWhy.\n\n## Acceptance criteria")))
+      (testing "a bad body files nothing"
+        (doseq [text ["## Plan\n\n## Plan\n" "# Title\n\n## Plan\n" "stray\n\n## Plan\n"]]
+          (let [{:keys [exit data]} (add-with-stdin tmp text "Bad one" "--body-file" "-")]
+            (is (= 1 exit))
+            (is (str/includes? data "nothing was filed"))))
+        (is (= 2 (count (store/read-all (issues-dir tmp)))))
+        (is (not (fs/exists? (fs/path (issues-dir tmp) "3-bad-one.edn"))))
+        (is (= 1 (:exit (run tmp "add" "Gone" "--body-file" (str (fs/path tmp "missing.md")))))))
+      (testing "no flags: no details file"
+        (is (nil? (:details (:data (run tmp "add" "Plain")))))))))
+
+(deftest add-with-criteria-flags
+  (test-util/with-temp [tmp nil]
+    (run tmp "init" "--id" "p")
+    (run tmp "add" "Quick" "--ac" "First" "--ac" "Second")
+    (is (= (str "# Quick\n\n## Context\n\n## Acceptance criteria\n\n- [ ] First\n- [ ] Second\n\n"
+                "## Plan\n\n## Log\n")
+           (details-of tmp 1)))
+    (is (= 1 (:exit (run tmp "add" "Blank" "--ac" " "))))
+    (testing "together with a body"
+      (add-with-stdin tmp "## Acceptance criteria\n\n- [ ] From body\n"
+                      "Both" "--body-file" "-" "--ac" "Extra")
+      (is (str/includes? (details-of tmp 2) "- [ ] From body\n- [ ] Extra\n\n## Plan")))))
+
+(deftest details-prints-the-outline-apart-from-the-path
+  (test-util/with-temp [tmp "canonical"]
+    (let [{:keys [data notes]} (run tmp "details" "2")]
+      (is (str/ends-with? data "2-second-issue.md"))
+      (is (= ["sections: Context, Acceptance criteria, Plan, Log (edit these in place)"] notes)))))
+
 (deftest set-validates-and-bumps-updated
   (test-util/with-temp [tmp "canonical"]
     (let [before (slurp (str (fs/path (issues-dir tmp) "1-first-issue.edn")))]

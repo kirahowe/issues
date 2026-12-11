@@ -86,3 +86,18 @@
   (is (true? (criteria/listed? "## Acceptance criteria\n\n- [ ] A\n")))
   (is (false? (criteria/listed? (issue/details-template {:title "T"}))))
   (is (false? (criteria/listed? nil))))
+
+(deftest compose-details
+  (testing "nothing given is the template"
+    (is (= {:text (issue/details-template {:title "T"})} (criteria/compose-details "T" nil nil))))
+  (testing "the stub is replaced by criteria"
+    (is (re-find #"## Acceptance criteria\n\n- \[ \] A\n\n## Plan"
+                 (:text (criteria/compose-details "T" nil ["A"])))))
+  (testing "sections come back in template order, extras last"
+    (is (= ["Context" "Acceptance criteria" "Plan" "Log" "Notes"]
+           (criteria/headings
+            (:text (criteria/compose-details "T" "## Notes\n\nx\n\n## plan\n\ny\n" nil))))))
+  (testing "problems"
+    (is (= 1 (count (:errors (criteria/compose-details "T" "## Log\n\n## Log\n" nil)))))
+    (is (:errors (criteria/compose-details "T" "# T\n" nil)))
+    (is (:text (criteria/compose-details "T" "## Plan\n\n```sh\n# comment\n```\n" nil)))))

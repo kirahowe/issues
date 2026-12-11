@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `add --body-file <file|->` writes and links the details file in the same
+  command, adding the title and any missing standard section. It refuses a
+  duplicate section, a `#` heading, or text before the first `##`, and
+  files nothing. `add --ac <text>` (repeatable) adds acceptance criteria,
+  alone or with a body.
+- `details` prints the section outline to stderr; stdout is still the path.
 - `set <id> status ready` and `start` refuse an issue with no acceptance
   criteria; `--force` skips that. Inbox issues may still have none.
 - `doctor` reports `duplicate-section` and `criteria-outside-section` as

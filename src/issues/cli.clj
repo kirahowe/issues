@@ -149,7 +149,9 @@
 (def add-spec
   {:type {:coerce :string :ref "<type>" :desc "feature (default), bug, chore, idea"}
    :priority {:alias :p :coerce :string :ref "<pri>" :desc "p0..p3 (default p2)"}
-   :tags {:coerce :string :ref "<a,b>" :desc "Comma-separated tags"}})
+   :tags {:coerce :string :ref "<a,b>" :desc "Comma-separated tags"}
+   :body-file {:coerce :string :ref "<file>" :desc "Sections without the title (- for stdin)"}
+   :ac {:coerce [:string] :ref "<text>" :desc "An acceptance criterion; repeatable"}})
 
 (def list-spec
   {:status {:coerce :string :ref "<status>"}
@@ -169,7 +171,7 @@
     ""
     "Project commands (run inside a project, or with --dir/--project):"
     "  init [--id <id>]              Create .issues/ here"
-    "  add <title...> [--type t] [-p p] [--tags a,b]"
+    "  add <title...> [--type t] [-p p] [--tags a,b] [--body-file f|-] [--ac text]..."
     "                                File a request (status inbox)"
     "  list [--status s] [--type t] [-p p] [--tag t] [--epic n]"
     "       [--closed] [--by-tag]"
@@ -234,6 +236,23 @@
         {:keys [created? issues-dir]} (project/init! root {:id (:id opts)})]
     (ok :message (str (if created? "initialized " "already initialized: ") issues-dir))))
 
+(defn- details-text
+  "The details markdown for a new issue from --body-file and --ac, or nil
+  when neither was given. Fails, before anything is written, when the body
+  is unusable."
+  [title body-file acs]
+  (when (or body-file (seq acs))
+    (let [body (cond
+                 (nil? body-file) nil
+                 (= "-" body-file) (slurp *in*)
+                 (fs/exists? body-file) (slurp body-file)
+                 :else (fail (str "add: no such file: " body-file)))
+          {:keys [text errors]} (criteria/compose-details title body acs)]
+      (when errors
+        (fail (str "add: the body is not usable, nothing was filed:\n- "
+                   (str/join "\n- " errors))))
+      text)))
+
 (defn- cmd-add [{:keys [opts args]}]
   ;; Everything after `add` arrives unparsed so the title can be free text;
   ;; re-parse it here to pick up flags placed after the title.
@@ -242,6 +261,9 @@
         title (str/trim (str/join " " re-args))
         scope (resolve-scope opts)
         _ (when (str/blank? title) (fail "add: a title is required"))
+        acs (mapv str/trim (:ac opts))
+        _ (when (some str/blank? acs) (fail "add: --ac needs text"))
+        details (details-text title (:body-file opts) acs)
         fields {:title title
                 :type (coerce-opt opts :type)
                 :priority (coerce-opt opts :priority)
@@ -249,7 +271,8 @@
         ;; Start above every id another working copy has used, so two
         ;; workspaces don't file different issues under one number.
         floor (inc (or (some-> (workspace/layout (:issues-dir scope)) workspace/max-id) 0))
-        created (store/create! (:issues-dir scope) fields (issue/today) floor)]
+        created (cond-> (store/create! (:issues-dir scope) fields (issue/today) floor)
+                  details (store/ensure-details! details))]
     (ok :updated (with-ref scope created) (after-mutation! scope))))
 
 (defn- cmd-list [{:keys [opts]}]
@@ -297,9 +320,12 @@
   (let [scope (resolve-scope opts)
         target (write-target! scope (:id opts) opts)
         found (store/ensure-details! target)]
-    (ok :message (store/details-path found)
-        (concat (elsewhere-note (with-ref scope target))
-                (after-mutation! {:issues-dir (:dir found) :id (:id scope)})))))
+    (assoc (ok :message (store/details-path found)
+               (concat (elsewhere-note (with-ref scope target))
+                       (after-mutation! {:issues-dir (:dir found) :id (:id scope)})))
+           :notes [(str "sections: "
+                        (str/join ", " (criteria/headings (slurp (store/details-path found))))
+                        " (edit these in place)")])))
 
 (defn- editor-command
   []
@@ -828,10 +854,12 @@
     (assoc result :format (format-of @opts))))
 
 (defn -main [& args]
-  (let [{:keys [exit warnings format] :as result} (run args)
+  (let [{:keys [exit warnings notes format] :as result} (run args)
         text (render/emit result format)]
     (doseq [w warnings]
       (binding [*out* *err*] (println "warning:" w)))
+    (doseq [n notes]
+      (binding [*out* *err*] (println n)))
     (if (zero? exit)
       (print text)
       (binding [*out* *err*] (print text)))

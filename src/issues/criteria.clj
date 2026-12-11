@@ -11,7 +11,8 @@
 
   Indented lines that are not receipts (a wrapped item, say) are part of
   the item's text. Every function here is pure."
-  (:require [clojure.string :as str]))
+  (:require [clojure.string :as str]
+            [issues.issue :as issue]))
 
 (def ^:private item-pattern #"^[-*] \[([ xX])\]\s*(.*)$")
 (def ^:private receipt-pattern #"(?i)^\s+[-*]\s+receipts?:\s*(.*)$")
@@ -25,8 +26,6 @@
     (when (seq from)
       (take-while #(not (re-find #"^#{1,2}\s" %)) (rest from)))))
 
-(def ^:private section-names ["Context" "Acceptance criteria" "Plan" "Log"])
-
 (defn- h2-sections
   "TEXT split at its `## ` headings into `[{:name s :lines [s]}]`, in file
   order. The lines before the first heading belong to a section named nil."
@@ -37,6 +36,17 @@
                    (conj acc {:name heading :lines []})
                    (update-in acc [(dec (count acc)) :lines] conj line)))
                [{:name nil :lines []}])))
+
+(def ^:private template-sections
+  (rest (h2-sections (issue/details-template {:title ""}))))
+
+(def ^:private section-names (mapv :name template-sections))
+
+(defn- canonical-name
+  "The template's spelling of the heading of section G, or nil when G is
+  not one of the template's sections."
+  [g]
+  (some #(when (.equalsIgnoreCase ^String % (str (:name g))) %) section-names))
 
 (defn- receipted-items
   "The text of each checklist item in LINES that has a nested receipt line."
@@ -63,14 +73,12 @@
   missing section is not a problem here; `parse` tells missing criteria."
   [text]
   (let [groups (h2-sections text)
-        canonical (fn [g] (some #(when (.equalsIgnoreCase ^String % (str (:name g))) %)
-                                section-names))
-        named (keep canonical groups)
+        named (keep canonical-name groups)
         dups (for [[name n] (frequencies named) :when (> n 1)]
                {:kind :duplicate-section :severity :error
                 :msg (str n " ## " name " sections; merge them into one")})
         strays (for [g groups
-                     :when (not= "Acceptance criteria" (canonical g))
+                     :when (not= "Acceptance criteria" (canonical-name g))
                      item (receipted-items (:lines g))]
                  {:kind :criteria-outside-section :severity :error
                   :msg (str "criterion outside ## Acceptance criteria: " item)})
@@ -147,3 +155,61 @@
   "True when TEXT lists at least one acceptance criterion."
   [text]
   (boolean (seq (parse text))))
+
+(defn headings
+  "The `##` headings of TEXT, in file order."
+  [text]
+  (vec (keep :name (h2-sections text))))
+
+(defn- trim-blank [lines]
+  (->> lines (drop-while str/blank?) reverse (drop-while str/blank?) reverse vec))
+
+(defn- has-h1?
+  "True when TEXT has a `# ` heading outside a code fence."
+  [text]
+  (first (reduce (fn [[found fenced?] line]
+                   (cond
+                     (re-find #"^\s{0,3}(```|~~~)" line) [found (not fenced?)]
+                     (and (not fenced?) (re-matches #"#\s.*" line)) [true fenced?]
+                     :else [found fenced?]))
+                 [false false]
+                 (str/split-lines text))))
+
+(defn- stub? [line]
+  (some-> (re-matches item-pattern line) (nth 2) str/blank?))
+
+(defn compose-details
+  "The details markdown for an issue titled TITLE from BODY (the sections
+  without the title heading, or nil) and ACS (criterion strings appended to
+  Acceptance criteria). Sections the template has and BODY lacks are filled
+  from the template, in template order; any other section follows them.
+  Returns `{:text s}`, or `{:errors [s]}` when BODY has a `# ` heading, text
+  before its first `##` heading, or fails `structure`."
+  [title body acs]
+  (let [body (or body "")
+        [preamble & groups] (h2-sections body)
+        problems (concat
+                  (when (has-h1? body)
+                    ["the body has a # heading; the title is added for you, start at ## sections"])
+                  (when (and (not (has-h1? body))
+                             (some (complement str/blank?) (:lines preamble)))
+                    ["text before the first ## heading; put it under ## Context"])
+                  (map :msg (filter #(= :error (:severity %)) (structure body))))]
+    (if (seq problems)
+      {:errors (vec problems)}
+      (let [given (into {} (keep (fn [g]
+                                         (when-let [n (canonical-name g)]
+                                           [n (trim-blank (:lines g))])))
+                        groups)
+            ac-name "Acceptance criteria"
+            filled (for [{:keys [name lines]} template-sections
+                         :let [base (or (given name) (trim-blank lines))]]
+                     [name (if (and (= name ac-name) (seq acs))
+                             (into (vec (remove stub? base)) (map #(str "- [ ] " %) acs))
+                             base)])
+            extra (for [g groups :when (not (canonical-name g))]
+                    [(:name g) (trim-blank (:lines g))])
+            render (fn [[name lines]]
+                     (str "## " name "\n"
+                          (when (seq lines) (str "\n" (str/join "\n" lines) "\n"))))]
+        {:text (str "# " title "\n\n" (str/join "\n" (map render (concat filled extra))))}))))

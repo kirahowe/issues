@@ -71,11 +71,21 @@ for dependencies. `next` is the actionable-work selector.
    Use `issues --json add 'Support age as a backend' --type feature -p p2`.
    New issues default to inbox, feature, p2. Keep the user's intent in the
    title and use the returned id; do not predict ids from a cached list.
+   File the details in the same command. With a document, write the
+   sections without the `# Title` line and pass it as
+   `issues add 'Title' --body-file f.md` (`-` reads stdin). The CLI adds
+   the title and any of Context, Acceptance criteria, Plan and Log you
+   left out, and refuses a body with a duplicate section, a `#` heading,
+   or text before the first `##`, filing nothing. For a quick filing use
+   `--ac 'criterion'`, repeated, with or without `--body-file`.
    Record follow-ups when they are part of the requested tracking workflow;
    do not expand the implementation scope to tackle them automatically.
-2. **Clarify.** Read `show`, then use `issues details 12` to create/link a
-   details file and obtain its path. Edit that Markdown directly, preserving
-   existing context. Use Context, Acceptance criteria, Plan, and Log as
+2. **Clarify.** Read `show`. If the issue has no details file, or you are
+   refining one, use `issues details 12` to create/link it and obtain its
+   path (the last line of stdout; the section outline goes to stderr).
+   Edit that Markdown in place, preserving existing context and the
+   sections already there. This is the fallback for issues filed without
+   `--body-file` or `--ac`. Use Context, Acceptance criteria, Plan, and Log as
    useful; record concrete success conditions and unresolved decisions.
    Write each acceptance criterion as a `- [ ]` item that a receipt can
    later prove, since `review` checks them.
