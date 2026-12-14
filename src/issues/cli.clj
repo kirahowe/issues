@@ -437,16 +437,21 @@
     (let [issues (project/read-issues scope)
           found (or (some #(when (= n (:id %)) %) issues)
                     (fail (str "no issue " n " in " (:id scope))))
-          gaps (criteria/gaps (store/read-details found))
+          text (store/read-details found)
+          gaps (criteria/gaps text)
+          malformed? (some #(= :error (:severity %)) (criteria/structure text))
           open-parts (filter query/open? (query/parts-of found (query/index-issues issues)))]
       (when (or (seq gaps) (seq open-parts))
         (fail (str (issue/ref-string (:id scope) n) " is not ready for review:\n"
                    (str/join (map #(str "  " % "\n") gaps))
-                   (when (seq gaps)
-                     (str "Check off each criterion in "
-                          (or (store/details-path found)
-                              (str "its details (`issues details " n "`)"))
-                          "\nand add a nested `- Receipt:` line with the evidence.\n"))
+                   (cond
+                     malformed?
+                     (str "Fix that by hand in " (store/details-path found)
+                          "; `issues ac` won't edit it until then.\n")
+                     (seq gaps)
+                     (str "Tick each criterion with its evidence: `issues ac check " n
+                          " <n> --receipt \"<evidence>\"`\n(`issues ac " n
+                          "` numbers them; `issues ac add " n " \"<criterion>\"` adds one).\n"))
                    (when (seq open-parts)
                      (str "Parts still open:\n"
                           (str/join (map #(str "  #" (:id %) " " (name (:status %)) "  "

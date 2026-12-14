@@ -215,7 +215,7 @@
           (is (= 1 exit))
           (is (str/includes? data "canon#1 is not ready for review"))
           (is (str/includes? data "no acceptance criteria listed"))
-          (is (str/includes? data details))))
+          (is (str/includes? data "issues ac check 1 <n> --receipt"))))
       (testing "every gap is listed"
         (criteria! "- [ ] Parses input\n- [x] Prints output\n")
         (let [{:keys [exit data]} (run tmp "review" "1")]
@@ -226,7 +226,12 @@
         (is (= 1 (:exit (run tmp "set" "1" "status" "review"))))
         (is (= :ready (:status (store/find-issue (issues-dir tmp) 1)))))
       (testing "an issue with no details at all"
-        (is (str/includes? (:data (run tmp "review" "3")) "issues details 3")))
+        (is (str/includes? (:data (run tmp "review" "3")) "issues ac add 3")))
+      (testing "a malformed file is fixed by hand, since ac won't touch it"
+        (criteria! "- [x] A\n  - Receipt: ok\n\n## Acceptance criteria\n\n- [ ] B\n")
+        (let [{:keys [data]} (run tmp "review" "1")]
+          (is (str/includes? data (str "Fix that by hand in " details)))
+          (is (not (str/includes? data "ac check")))))
       (testing "receipts on every criterion"
         (criteria! (str "- [x] Parses input\n  - Receipt: `bb test` passed\n"
                         "- [x] Prints output\n  - Receipt: commit abc123\n"))
