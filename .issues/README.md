@@ -18,6 +18,9 @@
 | [4](4-mtime-based-snapshot-cache-for-large-project-sets.edn) | mtime-based snapshot cache for large project sets | feature | P3 |
 | [20](20-store-a-project-s-issues-in-a-database.md) | Store a project's issues in a database | idea | P3 |
 | [28](28-json-and-edn-output-carry-internal-trunk-text-and-effective.md) | JSON and EDN output carry internal trunk-text and effective-tags keys | bug | P3 |
+| [29](29-ui-and-tui-compute-problems-they-never-show.md) | UI and TUI compute problems they never show | chore | P3 |
+| [30](30-headings-inside-code-fences-count-as-sections.md) | Headings inside code fences count as sections | bug | P3 |
+| [31](31-review-s-hint-still-points-to-hand-editing.md) | review's hint still points to hand-editing | chore | P3 |
 
 ### Ready
 
