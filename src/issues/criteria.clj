@@ -214,8 +214,8 @@
     (if (seq problems)
       {:errors (vec problems)}
       (let [given (into {} (keep (fn [g]
-                                         (when-let [n (canonical-name g)]
-                                           [n (trim-blank (:lines g))])))
+                                   (when-let [n (canonical-name g)]
+                                     [n (trim-blank (:lines g))])))
                         groups)
             ac-name "Acceptance criteria"
             filled (for [{:keys [name lines]} template-sections

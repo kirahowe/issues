@@ -615,7 +615,7 @@
   (let [projects (if (:all opts)
                    (:projects (snapshot/build (load-cfg opts) {}))
                    [(let [scope (resolve-scope opts)]
-                     {:id (:id scope) :issues (project/read-issues scope)})])]
+                      {:id (:id scope) :issues (project/read-issues scope)})])]
     (ok :counts (mapv (fn [p] {:project (:id p) :counts (query/counts (:issues p))})
                       projects))))
 

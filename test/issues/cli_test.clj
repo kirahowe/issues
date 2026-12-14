@@ -294,8 +294,8 @@
   (test-util/with-temp [tmp "canonical"]
     (let [details (str (fs/path (issues-dir tmp) "1-first-issue.md"))
           kinds (fn [] (into {} (comp (remove #(= :index-stale (:kind %)))
-                                     (map (juxt :kind :severity)))
-                       (:problems (:data (run tmp "doctor")))))]
+                                      (map (juxt :kind :severity)))
+                             (:problems (:data (run tmp "doctor")))))]
       (testing "a duplicate section and a stray criterion are errors"
         (spit details (str (issue/details-template {:title "First issue"})
                            "\n## Acceptance criteria\n\n- [x] It works\n  - Receipt: ok\n"
