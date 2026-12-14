@@ -60,6 +60,10 @@
     (testing "plain checklist steps in Plan are not flagged"
       (is (= [] (criteria/structure (str "# T\n\n## Acceptance criteria\n\n- [ ] A\n"
                                          "\n## Plan\n\n- [ ] Step one\n- [x] Step two\n")))))
+    (testing "headings and receipted items in a code fence are examples"
+      (let [text (str template "\n```md\n## Plan\n- [x] Example\n  - Receipt: ok\n```\n")]
+        (is (= [] (criteria/structure text)))
+        (is (= ["Context" "Acceptance criteria" "Plan" "Log"] (criteria/headings text)))))
     (testing "sections out of template order warn"
       (is (= [[:section-order :warning]]
              (map (juxt :kind :severity)
@@ -81,6 +85,12 @@
     (is (= ["criterion outside ## Acceptance criteria: Done"]
            (criteria/gaps (str "## Acceptance criteria\n\n- [x] A\n  - Receipt: ok\n"
                                "\n## Log\n\n- [x] Done\n  - Receipt: ok\n"))))))
+
+(deftest parse-skips-fenced-examples
+  (let [text (str "## Acceptance criteria\n\n- [ ] Real\n\n```md\n## Log\n- [ ] Example\n```\n"
+                  "- [ ] Also real\n\n## Plan\n")]
+    (is (= ["Real" "Also real"] (map :text (criteria/parse text))))
+    (is (str/includes? (criteria/add-criterion text "New") "- [ ] Also real\n- [ ] New\n"))))
 
 (deftest listed?
   (is (true? (criteria/listed? "## Acceptance criteria\n\n- [ ] A\n")))

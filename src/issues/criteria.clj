@@ -17,28 +17,48 @@
 (def ^:private item-pattern #"^[-*] \[([ xX])\]\s*(.*)$")
 (def ^:private receipt-pattern #"(?i)^\s+[-*]\s+receipts?:\s*(.*)$")
 
+(defn- fenced
+  "For each of LINES, true when it opens, closes or sits inside a code
+  fence, where a `#` line or a checklist item is example text, not
+  structure."
+  [lines]
+  (first (reduce (fn [[mask open?] line]
+                   (let [delim? (boolean (re-find #"^\s{0,3}(```|~~~)" line))]
+                     [(conj mask (or open? delim?)) (if delim? (not open?) open?)]))
+                 [[] false]
+                 lines)))
+
+(defn- structural
+  "LINES with every fenced line (see `fenced`) replaced by nil."
+  [lines]
+  (mapv #(when-not %2 %1) lines (fenced lines)))
+
 (defn- section-range
   "The line indexes `[from to)` of the lines under the `## Acceptance
   criteria` heading of LINES, up to the next heading of level one or two, or
-  nil when LINES has no such heading."
+  nil when LINES has no such heading. Headings in code fences don't count."
   [lines]
-  (let [heading? #(re-matches #"(?i)^##\s+acceptance criteria\s*$" %)
-        h (first (keep-indexed #(when (heading? %2) %1) lines))]
+  (let [ls (structural lines)
+        heading? #(re-matches #"(?i)^##\s+acceptance criteria\s*$" (str %))
+        h (first (keep-indexed #(when (heading? %2) %1) ls))]
     (when h
-      [(inc h) (or (first (keep-indexed #(when (and (> %1 h) (re-find #"^#{1,2}\s" %2)) %1)
-                                        lines))
+      [(inc h) (or (first (keep-indexed #(when (and (> %1 h) (re-find #"^#{1,2}\s" (str %2))) %1)
+                                        ls))
                    (count lines))])))
 
 (defn- h2-sections
   "TEXT split at its `## ` headings into `[{:name s :lines [s]}]`, in file
-  order. The lines before the first heading belong to a section named nil."
+  order. The lines before the first heading belong to a section named nil.
+  A heading in a code fence is part of its section's lines."
   [text]
-  (->> (str/split-lines (or text ""))
-       (reduce (fn [acc line]
-                 (if-let [[_ heading] (re-matches #"(?i)^##\s+(.*?)\s*$" line)]
-                   (conj acc {:name heading :lines []})
-                   (update-in acc [(dec (count acc)) :lines] conj line)))
-               [{:name nil :lines []}])))
+  (let [lines (str/split-lines (or text ""))]
+    (->> (map vector lines (fenced lines))
+         (reduce (fn [acc [line fenced?]]
+                   (if-let [[_ heading] (and (not fenced?)
+                                             (re-matches #"(?i)^##\s+(.*?)\s*$" line))]
+                     (conj acc {:name heading :lines []})
+                     (update-in acc [(dec (count acc)) :lines] conj line)))
+                 [{:name nil :lines []}]))))
 
 (def ^:private template-sections
   (rest (h2-sections (issue/details-template {:title ""}))))
@@ -52,18 +72,20 @@
   (some #(when (.equalsIgnoreCase ^String % (str (:name g))) %) section-names))
 
 (defn- receipted-items
-  "The text of each checklist item in LINES that has a nested receipt line."
+  "The text of each checklist item in LINES that has a nested receipt line,
+  leaving out examples in code fences."
   [lines]
   (first
    (reduce (fn [[found item] line]
-             (let [[_ _ item-text] (re-matches item-pattern line)]
+             (let [[_ _ item-text] (some->> line (re-matches item-pattern))]
                (cond
+                 (nil? line) [found nil]
                  item-text [found (str/trim item-text)]
                  (and item (re-matches receipt-pattern line)) [(conj found item) nil]
                  (re-find #"^\s+\S" line) [found item]
                  :else [found nil])))
            [[] nil]
-           lines)))
+           (structural lines))))
 
 (defn structure
   "Problems in the layout of TEXT (details markdown) as
@@ -97,7 +119,8 @@
   half-open range of TEXT's line indexes holding the item, its wrapped
   text and its receipts. Nil when TEXT has no acceptance criteria section."
   [text]
-  (let [lines (vec (str/split-lines (or text "")))]
+  (let [lines (vec (str/split-lines (or text "")))
+        mask (fenced lines)]
     (when-let [[from to] (section-range lines)]
       (->> (map-indexed (fn [i line] [(+ from i) line]) (subvec lines from to))
            ;; IN is where an indented plain line belongs: :text after an item
@@ -106,7 +129,8 @@
                      (let [last-at (dec (count items))
                            receipt (second (re-matches receipt-pattern line))
                            reach #(assoc-in % [last-at :end] (inc i))]
-                       (if-let [[_ mark item-text] (re-matches item-pattern line)]
+                       (if-let [[_ mark item-text] (when-not (mask i)
+                                                     (re-matches item-pattern line))]
                          [(conj items {:text (str/trim item-text)
                                        :checked? (not= " " mark)
                                        :receipts []
@@ -183,13 +207,7 @@
 (defn- has-h1?
   "True when TEXT has a `# ` heading outside a code fence."
   [text]
-  (first (reduce (fn [[found fenced?] line]
-                   (cond
-                     (re-find #"^\s{0,3}(```|~~~)" line) [found (not fenced?)]
-                     (and (not fenced?) (re-matches #"#\s.*" line)) [true fenced?]
-                     :else [found fenced?]))
-                 [false false]
-                 (str/split-lines text))))
+  (boolean (some #(re-matches #"#\s.*" (str %)) (structural (str/split-lines text)))))
 
 (defn- stub? [line]
   (some-> (re-matches item-pattern line) (nth 2) str/blank?))
@@ -279,7 +297,8 @@
              :else (vec (concat (subvec ls 0 from) ["" item ""] (subvec ls to)))))
          (let [heading "## Acceptance criteria"
                before (first (keep-indexed
-                              #(when (re-matches #"(?i)^##\s+(plan|log)\s*$" %2) %1) ls))]
+                              #(when (re-matches #"(?i)^##\s+(plan|log)\s*$" (str %2)) %1)
+                              (structural ls)))]
            (if before
              (vec (concat (subvec ls 0 before) [heading "" item ""] (subvec ls before)))
              (into (if (= "" (peek ls)) (pop ls) ls) ["" heading "" item ""]))))))))
