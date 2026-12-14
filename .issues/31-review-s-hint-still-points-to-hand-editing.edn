@@ -1,6 +1,6 @@
 {:id 31
  :title "review's hint still points to hand-editing"
- :status :inbox
+ :status :review
  :type :chore
  :priority :p3
  :created "2026-12-14"

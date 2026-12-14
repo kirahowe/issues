@@ -14,9 +14,15 @@ parsers should do the same, ideally through one shared helper.
 
 ## Acceptance criteria
 
-- [ ] A ## line inside a fenced code block in a details file is not treated as a section by structure, review or ac
-- [ ] A test in criteria_test covers a fenced ## Acceptance criteria line
+- [x] A ## line inside a fenced code block in a details file is not treated as a section by structure, review or ac
+  - Receipt: commit 7f8207c7 skips fenced lines in h2-sections, section-range, items and receipted-items
+  - Receipt: criteria-test/structure 'headings and receipted items in a code fence are examples' and parse-skips-fenced-examples pass
+  - Receipt: bb ci: 217 tests, 927 assertions, 0 failures
+- [x] A test in criteria_test covers a fenced ## Acceptance criteria line
+  - Receipt: criteria-test/fenced-criteria-heading-is-not-a-section, commit 9ca307c2
 
 ## Plan
 
 ## Log
+
+- 2026-12-14: Fixed during the 0.2.0 release review.

@@ -19,8 +19,6 @@
 | [20](20-store-a-project-s-issues-in-a-database.md) | Store a project's issues in a database | idea | P3 |
 | [28](28-json-and-edn-output-carry-internal-trunk-text-and-effective.md) | JSON and EDN output carry internal trunk-text and effective-tags keys | bug | P3 |
 | [29](29-ui-and-tui-compute-problems-they-never-show.md) | UI and TUI compute problems they never show | chore | P3 |
-| [30](30-headings-inside-code-fences-count-as-sections.md) | Headings inside code fences count as sections | bug | P3 |
-| [31](31-review-s-hint-still-points-to-hand-editing.md) | review's hint still points to hand-editing | chore | P3 |
 
 ### Ready
 
@@ -43,6 +41,8 @@
 | [18](18-add-p-with-a-number-crashes-long-cannot-be-cast-to-named.md) | add -p with a number crashes: Long cannot be cast to Named | bug | P2 |
 | [21](21-set-with-a-bare-number-value-crashes-long-cannot-be-cast-to.md) | set with a bare number value crashes: Long cannot be cast to CharSequence | bug | P2 |
 | [26](26-a-numeric-note-crashes-approve-changes-and-reject.md) | A numeric --note crashes approve, changes and reject | bug | P2 |
+| [30](30-headings-inside-code-fences-count-as-sections.md) | Headings inside code fences count as sections | bug | P3 |
+| [31](31-review-s-hint-still-points-to-hand-editing.md) | review's hint still points to hand-editing | chore | P3 |
 
 ## Done
 

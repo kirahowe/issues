@@ -1,6 +1,6 @@
 {:id 30
  :title "Headings inside code fences count as sections"
- :status :inbox
+ :status :review
  :type :bug
  :priority :p3
  :created "2026-12-14"
