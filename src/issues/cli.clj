@@ -375,8 +375,9 @@
 (defn- one-line [s]
   (str/trim (str/replace s #"\s*\n\s*" " ")))
 
-(defn- cmd-ac-add [{:keys [opts]}]
-  (let [text (one-line (:text opts))]
+(defn- cmd-ac-add [{:keys [opts args]}]
+  ;; Words past the first arrive in ARGS when the criterion isn't quoted.
+  (let [text (one-line (str/join " " (cons (:text opts) args)))]
     (when (str/blank? text) (fail "ac add: criterion text is required"))
     (ac-edit! opts true (fn [details _] (criteria/add-criterion details text)))))
 

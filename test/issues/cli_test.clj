@@ -623,6 +623,9 @@
       (run tmp "ac" "add" "2" "Does another")
       (is (= ["Does the thing" "Does another"]
              (map :text (:criteria (:data (run tmp "ac" "2")))))))
+    (testing "unquoted words make one criterion"
+      (run tmp "ac" "add" "2" "Handles" "many" "words")
+      (is (= "Handles many words" (:text (peek (:criteria (:data (run tmp "ac" "2"))))))))
     (testing "text is required"
       (is (= 1 (:exit (run tmp "ac" "add" "2" "  ")))))))
 
