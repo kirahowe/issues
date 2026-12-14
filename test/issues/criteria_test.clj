@@ -92,6 +92,13 @@
     (is (= ["Real" "Also real"] (map :text (criteria/parse text))))
     (is (str/includes? (criteria/add-criterion text "New") "- [ ] Also real\n- [ ] New\n"))))
 
+(deftest fenced-criteria-heading-is-not-a-section
+  (let [text (str "## Acceptance criteria\n\n- [x] Real\n  - Receipt: ok\n\n"
+                  "```md\n## Acceptance criteria\n- [ ] Example\n```\n\n## Plan\n")]
+    (is (= [] (criteria/structure text)))
+    (is (= ["Real"] (map :text (criteria/parse text))))
+    (is (= [] (criteria/gaps text)))))
+
 (deftest listed?
   (is (true? (criteria/listed? "## Acceptance criteria\n\n- [ ] A\n")))
   (is (false? (criteria/listed? (issue/details-template {:title "T"}))))
