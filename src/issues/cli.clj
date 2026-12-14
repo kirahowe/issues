@@ -68,7 +68,7 @@
   [opts]
   (if (:all opts)
     {:issues (snapshot/all-issues (snapshot/build (load-cfg opts) {})) :all? true}
-    {:issues (:issues (project/read-project (resolve-scope opts))) :all? false}))
+    {:issues (project/read-issues (resolve-scope opts)) :all? false}))
 
 (defn- after-mutation!
   "Regenerate the README index after a change. Returns warnings."
@@ -85,7 +85,7 @@
   "Issue N as every working copy sees it: its live state, wherever that
   is (see `issues.workspace`). Fails when there is no such issue."
   [scope n]
-  (or (some #(when (= n (:id %)) %) (:issues (project/read-project scope)))
+  (or (some #(when (= n (:id %)) %) (project/read-issues scope))
       (fail (str "no issue " n " in " (:id scope)))))
 
 (defn- elsewhere-note
@@ -310,7 +310,7 @@
 
 (defn- cmd-show [{:keys [opts]}]
   (let [scope (resolve-scope opts)
-        issues (:issues (project/read-project scope))
+        issues (project/read-issues scope)
         found (or (some #(when (= (:id opts) (:id %)) %) issues)
                   (fail (str "no issue " (:id opts) " in " (:id scope))))
         index (query/index-issues issues)
@@ -431,7 +431,7 @@
   epic, every part is finished. `--force` skips the check."
   [scope n opts]
   (when-not (:force opts)
-    (let [issues (:issues (project/read-project scope))
+    (let [issues (project/read-issues scope)
           found (or (some #(when (= n (:id %)) %) issues)
                     (fail (str "no issue " n " in " (:id scope))))
           gaps (criteria/gaps (store/read-details found))
@@ -612,7 +612,8 @@
 (defn- cmd-status [{:keys [opts]}]
   (let [projects (if (:all opts)
                    (:projects (snapshot/build (load-cfg opts) {}))
-                   [(project/read-project (resolve-scope opts))])]
+                   [(let [scope (resolve-scope opts)]
+                     {:id (:id scope) :issues (project/read-issues scope)})])]
     (ok :counts (mapv (fn [p] {:project (:id p) :counts (query/counts (:issues p))})
                       projects))))
 

@@ -244,21 +244,27 @@
          sort
          vec)))
 
+(defn duplicate-id-problems
+  "A `:duplicate-id` error for each id more than one of ISSUES uses."
+  [issues]
+  (for [[id n] (sort-by key (frequencies (map :id issues)))
+        :when (> n 1)]
+    {:kind :duplicate-id :severity :error :id id
+     :msg (str "id " id " is used by more than one issue")}))
+
 (defn dir-problems
   "Cross-issue problems over ISSUES: duplicate ids, `:blocked-by` and
   `:parts` ids that don't resolve to any issue in ISSUES, part cycles,
   epics in review or done with parts still open, and issues whose
   `:details` file is missing, plus the details structure problems of
   `issues.criteria/structure` and a `:no-criteria` warning for ready and
-  in-progress issues that list none. Reads each issue's details file."
+  in-progress issues that list none. Reads the details file of each issue
+  that is not done or dropped; a closed issue's layout is history, not
+  something to fix."
   [issues]
   (let [by-id (frequencies (map :id issues))
-        dup-ids (->> by-id (filter #(> (val %) 1)) keys sort)
         known-ids (set (keys by-id))
-        dup-problems
-        (for [id dup-ids]
-          {:kind :duplicate-id :severity :error :id id
-           :msg (str "id " id " is used by more than one issue")})
+        dup-problems (duplicate-id-problems issues)
         dangling-problems
         (for [issue issues
               blocker (:blocked-by issue)
@@ -296,6 +302,7 @@
            :msg (str "issue " (:id issue) " links to missing details file " (:details issue))})
         details-problems
         (for [issue issues
+              :when (not (contains? #{:done :dropped} (:status issue)))
               :let [text (read-details issue)
                     structure (criteria/structure text)]
               problem (concat structure

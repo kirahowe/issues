@@ -308,6 +308,11 @@
         (is (= 0 (:exit (run tmp "doctor")))))
       (testing "an inbox issue with none is fine"
         (store/update! (issues-dir tmp) 1 #(assoc % :status :inbox))
+        (is (= {} (kinds))))
+      (testing "a closed issue's details are not checked"
+        (spit details (str (issue/details-template {:title "First issue"})
+                           "\n## Acceptance criteria\n"))
+        (store/update! (issues-dir tmp) 1 #(assoc % :status :done))
         (is (= {} (kinds)))))))
 
 (deftest ready-and-start-need-criteria

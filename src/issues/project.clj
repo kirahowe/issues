@@ -91,6 +91,28 @@
                    {:kind :index-stale :severity :warning
                     :msg "README.md is out of date; regenerate it"}))))
 
+(defn- read-copies
+  "ISSUES-DIR's project id, its own issues (`:local`), the overlay of its
+  working copies when it has several, and every issue's live state
+  (`:issues`), each with `:project` and `:ref` added."
+  [issues-dir]
+  (let [id (project-id issues-dir)
+        local (store/read-all issues-dir)
+        overlay (workspace/read-overlay id issues-dir local)]
+    {:id id
+     :local local
+     :overlay overlay
+     :issues (mapv (fn [issue]
+                     (assoc issue :project id :ref (issue/ref-string id (:id issue))))
+                   (if overlay (:issues overlay) local))}))
+
+(defn read-issues
+  "Every issue's live state in the project at `(:issues-dir project-ref)`,
+  as `read-project`'s `:issues`, without checking for problems. Problems
+  read every open issue's details file, which most commands don't need."
+  [{:keys [issues-dir]}]
+  (:issues (read-copies issues-dir)))
+
 (defn read-project
   "Assemble the full picture of the project at `(:issues-dir project-ref)`:
   `{:id :path :issues-dir :issues :problems :workspaces}`. Each issue in
@@ -107,18 +129,13 @@
   `store/dir-problems`, then disagreements between working copies, then
   one warning about the generated README's state when applicable."
   [{:keys [issues-dir]}]
-  (let [id (project-id issues-dir)
-        local (store/read-all issues-dir)
-        overlay (workspace/read-overlay id issues-dir local)
-        issues (mapv (fn [issue]
-                       (assoc issue :project id :ref (issue/ref-string id (:id issue))))
-                     (if overlay (:issues overlay) local))
+  (let [{:keys [id local overlay issues]} (read-copies issues-dir)
         issue-problems (mapcat (fn [issue]
                                  (map (partial annotate-problem issue) (:problems issue)))
                                issues)
         ;; The overlay keeps one issue per id, so duplicate ids are only
         ;; visible among this copy's own files.
-        dup-problems (filter #(= :duplicate-id (:kind %)) (store/dir-problems local))
+        dup-problems (store/duplicate-id-problems local)
         dir-problems (concat (when overlay dup-problems) (store/dir-problems issues))
         idx-problem (index-problem issues-dir id local)]
     (cond-> {:id id
