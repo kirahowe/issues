@@ -1,23 +1,45 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-23)
+
+Acceptance criteria are now written when an issue is filed or shaped,
+and edited through the CLI rather than by hand.
 
 - `ac <id>` lists an issue's acceptance criteria, numbered. `ac add`,
   `ac check <id> <n> --receipt <evidence>` (repeatable) and `ac uncheck`
-  edit only the criteria section, and refuse a details file with structure
-  errors (#5). `uncheck` keeps the receipts.
+  edit only the criteria section, and refuse a details file with
+  structure errors. `uncheck` keeps the receipts.
 - `add --body-file <file|->` writes and links the details file in the same
   command, adding the title and any missing standard section. It refuses a
   duplicate section, a `#` heading, or text before the first `##`, and
   files nothing. `add --ac <text>` (repeatable) adds acceptance criteria,
   alone or with a body.
 - `details` prints the section outline to stderr; stdout is still the path.
-- `set <id> status ready` and `start` refuse an issue with no acceptance
-  criteria; `--force` skips that. Inbox issues may still have none.
-- `doctor` reports `duplicate-section` and `criteria-outside-section` as
-  errors, and `no-criteria` and `section-order` as warnings.
-- `review` reports a second `## Acceptance criteria` section instead of
-  "no acceptance criteria listed" (#2).
+- `review` reports a second `## Acceptance criteria` section by name,
+  instead of "no acceptance criteria listed". When it refuses over
+  unchecked criteria, it points to `ac check`.
+- Headings and checklists inside code fences are example text, not
+  sections or criteria.
+- `analyze --kind llm-clusters` finds duplicate and related issues with
+  Claude. It's opt-in and stays out of `analyze`'s default run, because
+  it sends every open issue, details included, to the Anthropic API and
+  costs money. It uses `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or an
+  `ant auth login` profile, in that order.
+
+Upgrading from 0.1.0:
+
+- `set <id> status ready`, `set <id> status in-progress` and `start` refuse
+  an issue with no acceptance criteria. `--force` skips the check. Inbox
+  issues may still have none.
+- `doctor` now checks the details of every open issue. A repeated Context,
+  Acceptance criteria, Plan or Log section (`duplicate-section`) and a
+  receipted checklist item outside the criteria section
+  (`criteria-outside-section`) are errors, so `doctor` exits 2 on details
+  files that passed under 0.1.0, and `review` refuses them. Ready and
+  in-progress issues with no criteria (`no-criteria`) and sections out of
+  order (`section-order`) are warnings.
+
+The known problems listed for 0.1.0 are still open.
 
 ## 0.1.0 (2026-12-10)
 
