@@ -215,10 +215,14 @@ Config lives at `~/.config/issues/config.edn` (or `$ISSUES_CONFIG`):
 
 **The intelligence layer is a seam, not a feature yet.** `issues analyze`
 runs every analyzer in `issues.analyze` over the snapshot and saves the
-insights under `~/.local/share/issues/`; `issues insights` shows them. The
-one shipped analyzer flags near-duplicate titles across projects. An
-embedding- or LLM-backed analyzer is a new `analyze` method with the same
-input and output shape.
+insights under `~/.local/share/issues/`; `issues insights` shows them. By
+default it runs one analyzer, which flags near-duplicate titles across
+projects. `issues analyze --all --kind llm-clusters` sends every open issue,
+details included, to Claude (Opus 5.5 unless `--model` names another) and
+saves the duplicates and thematic clusters it finds. That one is a paid API
+call, so it only runs when named. It reads `ANTHROPIC_API_KEY`, then
+`ANTHROPIC_AUTH_TOKEN`, then an `ant auth login` profile, and prints the
+token count and rough cost to stderr.
 
 ## Development
 

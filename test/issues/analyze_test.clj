@@ -1,6 +1,7 @@
 (ns issues.analyze-test
   (:require [babashka.fs :as fs]
             [clojure.string :as str]
+            [cheshire.core]
             [clojure.test :refer [deftest is testing]]
             [issues.analyze :as analyze]
             [issues.cli :as cli]
@@ -76,3 +77,49 @@
         (is (fs/exists? file))
         (is (= data (:data (cp "insights" "--file" file))))
         (is (= [] (:data (cp "insights" "--file" file "--kind" "duplicate-titles"))))))))
+
+(defn- fake-response
+  [result]
+  {:model "claude-opus-5-5"
+   :stop_reason "end_turn"
+   :usage {:input_tokens 1000 :output_tokens 500}
+   :content [{:type "thinking" :thinking ""}
+             {:type "text" :text (cheshire.core/generate-string result)}]})
+
+(deftest llm-clusters
+  (let [s (snap (issue "x#1" "Add age backend" :ready)
+                (issue "x#2" "Support age encryption" :inbox)
+                (issue "x#3" "Fix login" :ready)
+                (issue "x#4" "Old thing" :done))
+        sent (atom nil)
+        logged (atom [])
+        call (fn [body]
+               (reset! sent body)
+               (fake-response
+                {:duplicates [{:issues ["x#1" "x#2" "y#9"] :confidence 0.873 :reason "same backend"}
+                              {:issues ["x#3" "zz#1"] :confidence 0.9 :reason "only one real ref"}]
+                 :clusters [{:name "crypto" :issues ["x#1" "x#2" "x#3"] :reason "all encryption"}]}))
+        found (analyze/analyze :llm-clusters s {:call-fn call :log-fn #(swap! logged conj %)})]
+    (testing "the request asks for structured JSON and leaves closed issues out"
+      (is (= "claude-opus-5-5" (:model @sent)))
+      (is (= "json_schema" (get-in @sent [:output_config :format :type])))
+      (is (str/includes? (get-in @sent [:messages 0 :content]) "x#3: Fix login"))
+      (is (not (str/includes? (get-in @sent [:messages 0 :content]) "x#4"))))
+    (testing "unknown refs are dropped, and a group left with one ref goes"
+      (is (= [{:kind :duplicate :analyzer :llm-clusters :issues ["x#1" "x#2"]
+               :score 0.87 :note "same backend" :found-at "2026-09-01T00:00:00Z"}
+              {:kind :cluster :analyzer :llm-clusters :issues ["x#1" "x#2" "x#3"]
+               :note "crypto: all encryption" :found-at "2026-09-01T00:00:00Z"}]
+             found)))
+    (testing "the cost is logged"
+      (is (= ["llm-clusters: claude-opus-5-5, 1000 in / 500 out tokens, about $0.01"] @logged))))
+  (testing "fewer than two open issues makes no call"
+    (is (= [] (analyze/analyze :llm-clusters (snap (issue "x#1" "a b" :ready))
+                               {:call-fn (fn [_] (throw (ex-info "called" {})))}))))
+  (testing "a refusal or truncated answer is an error, not an empty result"
+    (doseq [reason ["refusal" "max_tokens"]]
+      (is (thrown? clojure.lang.ExceptionInfo
+                   (analyze/analyze :llm-clusters
+                                    (snap (issue "x#1" "a b" :ready) (issue "x#2" "c d" :ready))
+                                    {:call-fn (fn [_] {:stop_reason reason :content []})
+                                     :log-fn identity}))))))

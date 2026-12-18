@@ -4,6 +4,7 @@
 {:paths ["src"]
  :deps {org.clojure/clojure {:mvn/version "1.12.5"}
         org.babashka/cli {:mvn/version "0.12.85"}
+        org.babashka/http-client {:mvn/version "0.4.23"}
         babashka/fs {:mvn/version "0.5.34"}
         babashka/process {:mvn/version "0.6.25"}
         cheshire/cheshire {:mvn/version "6.2.0"}

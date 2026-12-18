@@ -224,6 +224,8 @@
     "  config                        Effective config and where it came from"
     "  analyze [--kind k] [--threshold x] [--include-closed] [--no-save] [--file p]"
     "                                Run analyzers over the snapshot; save insights"
+    "                                --kind llm-clusters [--model id] asks Claude for"
+    "                                duplicates and clusters (paid API call, opt-in)"
     "  insights [--kind k] [--file p]"
     "                                Show saved insights"
     ""
@@ -643,16 +645,19 @@
 (defn- analyzer-kind
   [opts]
   (when-let [k (:kind opts)]
-    (if (contains? (set analyze/kinds) k)
-      k
-      (fail (str "unknown analyzer " (name k) "; known: "
-                 (str/join ", " (map name analyze/kinds)))))))
+    (let [known (concat analyze/kinds analyze/opt-in-kinds)]
+      (if (contains? (set known) k)
+        k
+        (fail (str "unknown analyzer " (name k) "; known: "
+                   (str/join ", " (map name known))))))))
 
 (defn- cmd-analyze [{:keys [opts]}]
   (let [kind (analyzer-kind opts)
-        snap (snapshot/build (load-cfg opts) {})
-        aopts {:threshold (or (:threshold opts) 0.5)
-               :include-closed? (boolean (:include-closed opts))}
+        snap (snapshot/build (load-cfg opts)
+                             {:with-details? (contains? (set analyze/opt-in-kinds) kind)})
+        aopts (cond-> {:threshold (or (:threshold opts) 0.5)
+                       :include-closed? (boolean (:include-closed opts))}
+                (:model opts) (assoc :model (:model opts)))
         insights (if kind
                    (analyze/analyze kind snap aopts)
                    (analyze/run-all snap aopts))
@@ -903,7 +908,7 @@
    {:cmds ["analyze"] :fn cmd-analyze
     :spec {:kind {:coerce :keyword} :threshold {:coerce :double}
            :include-closed {:coerce :boolean} :no-save {:coerce :boolean}
-           :file {:coerce :string :ref "<path>"}}}
+           :file {:coerce :string :ref "<path>"} :model {:coerce :string :ref "<id>"}}}
    {:cmds ["insights"] :fn cmd-insights
     :spec {:kind {:coerce :keyword} :file {:coerce :string :ref "<path>"}}}
    {:cmds [] :fn cmd-unknown}])
