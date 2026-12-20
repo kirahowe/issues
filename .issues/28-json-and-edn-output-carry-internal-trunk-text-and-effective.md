@@ -11,6 +11,11 @@ that were never meant to be public.
 
 ## Acceptance criteria
 
-- [ ] Decide whether `effective-tags` is part of the output contract.
+- [x] Decide whether `effective-tags` is part of the output contract.
+  - Receipt: Kira's decision on 2026-12-20, in this issue's Log: keep effective-tags, documented
 - [ ] `trunk-text` does not appear in `--json`/`--edn` output of `list`,
   `show` or `snapshot`.
+- [ ] README documents `effective-tags` as an output field: own tags plus tags inherited from an epic's :parts, one level
+
+## Log
+- 2026-12-20: Kira decided `effective-tags` stays in the output as a documented field. `trunk-text` comes out everywhere.

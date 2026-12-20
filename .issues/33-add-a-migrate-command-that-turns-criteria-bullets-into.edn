@@ -1,0 +1,11 @@
+{:id 33
+ :title "Add a migrate command that turns criteria bullets into checkboxes"
+ :status :inbox
+ :type :feature
+ :priority :p1
+ :created "2026-12-20"
+ :updated "2026-12-20"
+ :tags #{"storage"}
+ :blocked-by #{}
+ :related #{}
+ :details "33-add-a-migrate-command-that-turns-criteria-bullets-into.md"}

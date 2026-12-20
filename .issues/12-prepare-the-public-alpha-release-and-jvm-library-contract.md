@@ -36,6 +36,7 @@ these roles before external consumers build integrations around them.
 - [ ] Verify the selected release revision passes the release checks and the
   other alpha blocker issues are resolved before creating/publishing its tag.
   Record that revision and the verification results in the release notes.
+- [ ] attention uses the keys human and agent, and no help text, TUI or skill line names Kira or Claude as a role
 
 ## Implementation notes and decisions
 
@@ -47,3 +48,4 @@ Filing this issue does not itself choose a license or publish a release.
 ## Log
 
 - 2026-09-04: Filed from the alpha readiness review; implementation not started.
+- 2026-12-20: Kira chose `human` and `agent` for the attention keys. Labels read "needs a human (review)" and "needs an agent (inbox, ready)". The help text and TUI drop "Kira's verdict" too. Nothing outside this repo reads the keys, only the shipped skill.

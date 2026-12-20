@@ -29,6 +29,7 @@ claiming untrusted content is safe is too broad.
   legitimate details files, unsafe hrefs, and ordinary supported links.
 - [ ] Update relevant documentation and the renderer's safety claim to describe
   the actual guarantees.
+- [ ] issue validation and doctor reject a :details value that is not a bare .md filename
 
 ## Implementation notes
 
@@ -40,3 +41,4 @@ cover URL scheme handling.
 ## Log
 
 - 2026-09-04: Filed from the alpha readiness review; implementation not started.
+- 2026-12-20: Kira chose bare filenames. `:details` must be one `.md` filename with no `/` and no `..`, resolved in `.issues/`. Every existing value across the 25 local projects already fits. A details file that is itself a symlink out of `.issues/` is still refused.

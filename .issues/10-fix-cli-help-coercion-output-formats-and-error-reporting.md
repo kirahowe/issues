@@ -38,6 +38,7 @@ CLI tests call `run` in process and do not exercise stream flushing at exit.
   mutating commands. Assert issue files are unchanged after help.
 - [ ] Update README and shipped skill guidance to match the repaired behavior,
   removing workarounds that are no longer necessary.
+- [ ] Under --json/--edn a failed command writes {"error": {"kind", "message"}} to stderr with a documented set of kinds, and exits 1
 
 ## Implementation notes
 
@@ -53,3 +54,4 @@ in-process result-map API while testing the process entry point separately.
   subprocess test, `cli-test/errors-reach-stderr-from-a-real-process`, covers
   one failed command. Structured-error docs and the wider subprocess suite are
   still open.
+- 2026-12-20: Kira chose structured errors. Under `--json`/`--edn` a failure writes `{"error": {"kind": ..., "message": ...}}` to stderr, plus fields such as `gaps` where a command has them, and exits 1. Kinds to start with: not-found, usage, refused, conflict. `doctor` keeps exit 2. Confirmed on 2026-12-14 that `issues done 1 --help` still marks the issue done.

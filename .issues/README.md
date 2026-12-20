@@ -11,6 +11,8 @@
 | [5](5-wire-the-issues-skill-into-the-configs-repo-and-a.edn) | Wire the issues skill into the configs repo and a SessionStart hook | chore | P1 |
 | [15](15-let-agents-close-issues-without-waiting-on-kira-s-review.md) | Let agents close issues without waiting on Kira's review | feature | P1 |
 | [24](24-a-squash-merged-worktree-keeps-holding-its-issues.md) | A squash-merged worktree keeps holding its issues | bug | P1 |
+| [32](32-record-a-format-version-in-project-edn.md) | Record a format version in project.edn | chore | P1 |
+| [33](33-add-a-migrate-command-that-turns-criteria-bullets-into.md) | Add a migrate command that turns criteria bullets into checkboxes | feature | P1 |
 | [6](6-embedding-or-llm-backed-duplicate-and-bug-cluster-analyzers.edn) | Embedding or LLM-backed duplicate and bug-cluster analyzers via clj-llm | idea | P2 |
 | [25](25-start-force-take-over-leaves-the-issue-held-by-the-original.md) | start --force take-over leaves the issue held by the original workspace | bug | P2 |
 | [27](27-the-review-tui-writes-verdicts-past-workspace-conflicts-and.md) | The review TUI writes verdicts past workspace conflicts and with stale trunk text | bug | P2 |
